@@ -136,6 +136,134 @@ private fun openNativeInstaller(file: File): InstallerLaunch {
     }
 }
 
+private fun psSingleQuote(value: String): String = "'" + value.replace("'", "''") + "'"
+
+/**
+ * Menjalankan self-update Nyawit Launcher di Windows secara tersembunyi (tanpa jendela terminal),
+ * menunggu proses JVM saat ini keluar agar berkas `.cfg` dan runtime tidak terkunci,
+ * memasang installer dengan elevasi UAC (`RunAs`) agar dapat menulis ke `C:\Program Files\`,
+ * lalu membuka kembali launcher setelah pembaruan selesai.
+ */
+private fun launchWindowsSelfUpdate(installerFile: File): Boolean = try {
+    val pid = ProcessHandle.current().pid()
+    val rawCmd = System.getProperty("jpackage.app-path")
+        ?: ProcessHandle.current().info().command().orElse(null)
+    val relaunchExe = rawCmd?.takeIf {
+        val f = File(it)
+        f.isFile &&
+            f.name.endsWith(".exe", ignoreCase = true) &&
+            !f.name.equals("java.exe", ignoreCase = true) &&
+            !f.name.equals("javaw.exe", ignoreCase = true)
+    } ?: File("C:\\Program Files\\${BuildConfig.DESKTOP_PACKAGE_NAME}\\${BuildConfig.DESKTOP_PACKAGE_NAME}.exe")
+        .takeIf { it.isFile }
+        ?.absolutePath
+        .orEmpty()
+
+    val logFile = launcherHome().resolve("logs").apply { mkdirs() }.resolve("self-update.log")
+    val scriptFile = File(
+        System.getProperty("java.io.tmpdir"),
+        "nyawit_self_update_${System.currentTimeMillis()}.ps1",
+    )
+    val isMsi = installerFile.extension.equals("msi", ignoreCase = true)
+    val isLikelyInno = installerFile.name.contains("setup", ignoreCase = true)
+
+    val scriptContent = buildString {
+        appendLine("\$ErrorActionPreference = 'Continue'")
+        appendLine("\$parentPid = $pid")
+        appendLine("\$installerPath = ${psSingleQuote(installerFile.absolutePath)}")
+        appendLine("\$relaunchExe = ${psSingleQuote(relaunchExe)}")
+        appendLine("\$logPath = ${psSingleQuote(logFile.absolutePath)}")
+        appendLine("\$isMsi = ${if (isMsi) "\$true" else "\$false"}")
+        appendLine("\$isInno = ${if (isLikelyInno) "\$true" else "\$false"}")
+        appendLine(
+            """
+            function Write-UpdateLog([string]@@msg) {
+                @@ts = Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'
+                Add-Content -LiteralPath @@logPath -Value "@@ts @@msg" -ErrorAction SilentlyContinue
+            }
+
+            Write-UpdateLog "Self-update dimulai. Menunggu PID @@parentPid keluar..."
+            Wait-Process -Id @@parentPid -Timeout 10 -ErrorAction SilentlyContinue
+            if (Get-Process -Id @@parentPid -ErrorAction SilentlyContinue) {
+                Stop-Process -Id @@parentPid -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+            } else {
+                Start-Sleep -Milliseconds 300
+            }
+
+            @@exitCode = -1
+            try {
+                if (@@isMsi) {
+                    Write-UpdateLog "Menjalankan MSI elevated silent: @@installerPath"
+                    @@proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', @@installerPath, '/qn', '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru
+                    @@exitCode = @@proc.ExitCode
+                    Write-UpdateLog "Hasil MSI silent exit code: @@exitCode"
+                    if (@@exitCode -ne 0 -and @@exitCode -ne 3010 -and @@exitCode -ne 1641 -and @@exitCode -ne 1223) {
+                        Write-UpdateLog "Fallback ke MSI elevated interaktif..."
+                        @@proc2 = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', @@installerPath, '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru
+                        @@exitCode = @@proc2.ExitCode
+                        Write-UpdateLog "Hasil MSI interaktif exit code: @@exitCode"
+                    }
+                } else {
+                    @@silentArgs = if (@@isInno) {
+                        @('/VERYSILENT', '/NORESTART', '/SP-', '/SUPPRESSMSGBOXES')
+                    } else {
+                        @('/S', '/NORESTART')
+                    }
+                    Write-UpdateLog "Menjalankan EXE elevated silent: @@installerPath"
+                    @@proc = Start-Process -FilePath @@installerPath -ArgumentList @@silentArgs -Verb RunAs -Wait -PassThru
+                    @@exitCode = @@proc.ExitCode
+                    Write-UpdateLog "Hasil EXE silent exit code: @@exitCode"
+                    if (@@exitCode -ne 0 -and @@exitCode -ne 3010 -and @@exitCode -ne 1223) {
+                        Write-UpdateLog "Fallback ke EXE elevated interaktif..."
+                        @@proc2 = Start-Process -FilePath @@installerPath -Verb RunAs -Wait -PassThru
+                        @@exitCode = @@proc2.ExitCode
+                        Write-UpdateLog "Hasil EXE interaktif exit code: @@exitCode"
+                    }
+                }
+            } catch {
+                Write-UpdateLog "Gagal menjalankan installer: @@(@@_.Exception.Message)"
+            }
+
+            if (@@exitCode -eq 0 -or @@exitCode -eq 3010 -or @@exitCode -eq 1641) {
+                Remove-Item -LiteralPath @@installerPath -Force -ErrorAction SilentlyContinue
+                Write-UpdateLog "Pembaruan selesai (exitCode=@@exitCode). Membuka ulang: @@relaunchExe"
+                if (-not [string]::IsNullOrWhiteSpace(@@relaunchExe) -and (Test-Path -LiteralPath @@relaunchExe)) {
+                    Start-Process -FilePath @@relaunchExe -WorkingDirectory (Split-Path -Parent @@relaunchExe)
+                }
+            } else {
+                Write-UpdateLog "Pembaruan tidak selesai atau dibatalkan (exitCode=@@exitCode)."
+            }
+
+            Remove-Item -LiteralPath @@PSCommandPath -Force -ErrorAction SilentlyContinue
+            """.trimIndent().replace("@@", "$"),
+        )
+    }
+
+    scriptFile.writeText(scriptContent, Charsets.UTF_8)
+    DesktopLog.debug("Install", "Meluncurkan skrip self-update PowerShell: ${scriptFile.absolutePath}")
+    ProcessBuilder(
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        scriptFile.absolutePath,
+    )
+        .directory(File(System.getProperty("java.io.tmpdir")))
+        .redirectInput(ProcessBuilder.Redirect.from(File("NUL")))
+        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .start()
+    true
+} catch (t: Throwable) {
+    DesktopLog.error("Install", "Gagal meluncurkan skrip self-update Windows", t)
+    false
+}
+
 actual fun installApp(
     request: InstallRequest,
     onProgress: (Float) -> Unit,
@@ -221,45 +349,31 @@ actual fun installApp(
 
             DesktopLog.debug("Install", "Berkas installer siap: ${target.absolutePath} (${target.length()} byte)")
 
-            // Hentikan proses lama aplikasi ini jika sedang berjalan agar file biner tidak terkunci saat pembaruan/instalasi
-            val targetAppName = request.appName ?: safeName.substringBefore('-').substringBefore('.')
-            terminateAppProcesses(null, null, targetAppName)
+            // Hentikan proses lama aplikasi target jika sedang berjalan (kecuali self-update launcher)
+            if (!request.restartAfterInstall) {
+                val targetAppName = request.appName ?: safeName.substringBefore('-').substringBefore('.')
+                terminateAppProcesses(null, null, targetAppName)
+            }
 
             val os = System.getProperty("os.name").lowercase()
-            // Jika ini pembaruan mandiri launcher sendiri (self-update):
-            // Proses launcher yang sedang berjalan saat ini mengunci berkas .cfg (nyawit-launcher.cfg) dan runtime.
-            // Gunakan skrip terpisah yang memberi jeda agar proses ini keluar terlebih dahulu sebelum installer menulis berkas .cfg.
+            // Jika ini pembaruan mandiri launcher sendiri (self-update) di Windows:
+            // Proses launcher yang sedang berjalan mengunci berkas .cfg dan runtime di C:\Program Files\.
+            // Jalankan skrip PowerShell tersembunyi yang menunggu proses ini keluar, meminta elevasi UAC untuk installer,
+            // lalu membuka ulang launcher versi terbaru.
             if (request.restartAfterInstall && os.contains("win")) {
-                val pid = ProcessHandle.current().pid()
-                val scriptFile = File(System.getProperty("java.io.tmpdir"), "nyawit_self_update.bat")
-                val installerPath = target.absolutePath.replace("'", "''")
-                val isMsi = target.extension.equals("msi", ignoreCase = true)
-                val installCmd = if (isMsi) {
-                    "msiexec.exe /i \"$installerPath\" /qn /norestart REBOOT=ReallySuppress"
+                if (launchWindowsSelfUpdate(target)) {
+                    EventQueue.invokeLater {
+                        onResult(true, "Memasang pembaruan launcher... Aplikasi akan dimulai ulang.")
+                    }
+                    Thread {
+                        Thread.sleep(600)
+                        kotlin.system.exitProcess(0)
+                    }.start()
                 } else {
-                    "\"$installerPath\" /VERYSILENT /NORESTART"
+                    EventQueue.invokeLater {
+                        onResult(false, "Gagal memulai pembaruan otomatis. Jalankan installer dari ${target.absolutePath}")
+                    }
                 }
-
-                scriptFile.writeText(
-                    "@echo off\r\n" +
-                    "timeout /t 2 /nobreak > nul\r\n" +
-                    "taskkill /F /PID $pid > nul 2>&1\r\n" +
-                    "$installCmd\r\n" +
-                    "del \"$installerPath\" > nul 2>&1\r\n" +
-                    "del \"%~f0\" > nul 2>&1\r\n" +
-                    "exit\r\n"
-                )
-
-                DesktopLog.debug("Install", "Meluncurkan skrip self-update launcher: ${scriptFile.absolutePath}")
-                ProcessBuilder("cmd.exe", "/c", "start", "/min", scriptFile.absolutePath).start()
-
-                EventQueue.invokeLater {
-                    onResult(true, "Memasang pembaruan launcher... Aplikasi akan dimulai ulang.")
-                }
-                Thread {
-                    Thread.sleep(800)
-                    kotlin.system.exitProcess(0)
-                }.start()
                 return@Thread
             }
 

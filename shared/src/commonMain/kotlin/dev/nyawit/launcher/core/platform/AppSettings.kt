@@ -45,7 +45,7 @@ data class LauncherSettingsData(
     val themeMode: String = ThemeMode.CYBER_OBSIDIAN.name,
     val language: String = AppLanguage.ID.name,
     val scalePreference: String = ScalePreference.AUTO.name,
-    val autoCheckUpdates: Boolean = true,
+    val autoCheckUpdates: Boolean = false,
     val favorites: List<String> = emptyList(),
     val recentlyUsed: List<String> = emptyList(),
     val soundEffectsEnabled: Boolean = true,
@@ -72,7 +72,7 @@ class SettingsController(
     var scalePreference by mutableStateOf(ScalePreference.AUTO)
         private set
 
-    var autoCheckUpdates by mutableStateOf(true)
+    var autoCheckUpdates by mutableStateOf(false)
         private set
 
     var favorites by mutableStateOf<Set<String>>(emptySet())

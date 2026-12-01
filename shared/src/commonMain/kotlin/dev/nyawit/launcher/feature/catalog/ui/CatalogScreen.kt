@@ -86,6 +86,8 @@ import dev.nyawit.launcher.feature.install.uninstallApp
 import dev.nyawit.launcher.feature.update.applyUpdate
 import dev.nyawit.launcher.feature.update.data.ReleaseInfo
 import dev.nyawit.launcher.feature.update.data.UpdateRepository
+import dev.nyawit.launcher.feature.update.ui.UpdateConfirmDialog
+import dev.nyawit.launcher.feature.update.ui.UpdateDialog
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +169,12 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
     var selfBusy by remember { mutableStateOf(false) }
     var selfUpdateDone by remember { mutableStateOf(false) }
     var updateTag by remember { mutableStateOf<String?>(null) }
+    var pendingSelfRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var showUpToDateDialog by remember { mutableStateOf(false) }
+    var selfUpdatePhase by remember { mutableStateOf(FlowPhase.IDLE) }
+    var selfUpdateProgress by remember { mutableStateOf<Float?>(null) }
+    var selfUpdateMessage by remember { mutableStateOf("") }
+    var selfUpdateCancelled by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var statusKey by remember { mutableStateOf(0) }
     var detailApp by remember { mutableStateOf<CatalogApp?>(null) }
@@ -228,13 +236,30 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         }
     }
 
-    /** Pembaruan launcher berjalan sendiri tanpa dialog konfirmasi. */
-    fun autoUpdate(release: ReleaseInfo) {
+    /** Menjalankan unduhan dan pemasangan pembaruan launcher. */
+    fun startSelfUpdate(release: ReleaseInfo, showProgressDialog: Boolean) {
         if (selfBusy) return
-        val asset = updater.pickAsset(release) ?: return
+        val asset = updater.pickAsset(release) ?: run {
+            if (showProgressDialog) {
+                selfUpdatePhase = FlowPhase.ERROR
+                selfUpdateMessage = "Paket installer untuk platform ini tidak ditemukan pada rilis ${release.tag}."
+            } else {
+                scope.launch {
+                    notice = Notice(getString(Res.string.notice_update_failed, "Installer tidak ditemukan"), error = true)
+                }
+            }
+            return
+        }
         selfBusy = true
-        scope.launch {
-            notice = Notice(getString(Res.string.notice_updating_launcher, release.tag))
+        selfUpdateCancelled = false
+        if (showProgressDialog) {
+            selfUpdatePhase = FlowPhase.DOWNLOADING
+            selfUpdateProgress = 0f
+            selfUpdateMessage = "Mengunduh ${asset.name} (${release.tag})..."
+        } else {
+            scope.launch {
+                notice = Notice(getString(Res.string.notice_updating_launcher, release.tag))
+            }
         }
         applyUpdate(
             InstallRequest(
@@ -245,43 +270,59 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                 platformContext = platformContext,
                 restartAfterInstall = true,
             ),
-            onProgress = {},
-            shouldCancel = { false },
+            onProgress = { p -> selfUpdateProgress = p },
+            shouldCancel = { selfUpdateCancelled },
         ) { ok, msg ->
             selfBusy = false
             scope.launch {
-                notice = Notice(
-                    if (ok) getString(Res.string.notice_update_installed, release.tag)
-                    else getString(Res.string.notice_update_failed, msg),
-                    error = !ok,
-                )
+                if (selfUpdateCancelled) {
+                    selfUpdatePhase = FlowPhase.IDLE
+                    selfUpdateProgress = null
+                    notice = Notice("Pembaruan launcher dibatalkan")
+                } else if (showProgressDialog) {
+                    selfUpdatePhase = if (ok) FlowPhase.DONE else FlowPhase.ERROR
+                    selfUpdateMessage = if (ok) msg else getString(Res.string.notice_update_failed, msg)
+                } else {
+                    notice = Notice(
+                        if (ok) getString(Res.string.notice_update_installed, release.tag)
+                        else getString(Res.string.notice_update_failed, msg),
+                        error = !ok,
+                    )
+                }
             }
         }
     }
 
+    /** Pembaruan otomatis hanya dipanggil bila pengaturan autoCheckUpdates aktif. */
+    fun autoUpdate(release: ReleaseInfo) = startSelfUpdate(release, showProgressDialog = false)
+
     fun checkUpdates() {
         if (selfBusy) return
         selfBusy = true
+        selfUpdatePhase = FlowPhase.CHECKING
+        selfUpdateProgress = null
+        selfUpdateMessage = "Memeriksa versi terbaru launcher..."
         scope.launch {
             try {
-                val release = withContext(Dispatchers.Default) { updater.latest() }
+                val release = withContext(Dispatchers.Default) { updater.latestFor(BuildConfig.GITHUB_REPO_FULL, forceRefresh = true) }
                 if (release == null) {
-                    notice = Notice(getString(Res.string.notice_check_failed), error = true)
                     selfBusy = false
+                    selfUpdatePhase = FlowPhase.ERROR
+                    selfUpdateMessage = getString(Res.string.notice_check_failed)
                     return@launch
                 }
+                selfBusy = false
+                selfUpdatePhase = FlowPhase.IDLE
                 if (isNewer(release.tag, version)) {
                     updateTag = release.tag
-                    // Serahkan status "busy" ke autoUpdate, yang akan mematikan lagi lewat callback installer.
-                    selfBusy = false
-                    autoUpdate(release)
+                    pendingSelfRelease = release
                 } else {
-                    notice = Notice(getString(Res.string.notice_up_to_date, version))
-                    selfBusy = false
+                    showUpToDateDialog = true
                 }
             } catch (t: Throwable) {
-                notice = Notice("Gagal mengecek pembaruan: ${t.message ?: "unknown"}", error = true)
                 selfBusy = false
+                selfUpdatePhase = FlowPhase.ERROR
+                selfUpdateMessage = "Gagal mengecek pembaruan: ${t.message ?: "unknown"}"
             }
         }
     }
@@ -867,6 +908,49 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                 statusKey++
             },
             onDismiss = { showAddCustomApp = false },
+        )
+    }
+
+    pendingSelfRelease?.let { release ->
+        val asset = updater.pickAsset(release)
+        UpdateConfirmDialog(
+            currentVersion = version,
+            newVersion = release.tag.removePrefix("v"),
+            installerName = asset?.name ?: release.tag,
+            isUpToDate = false,
+            onConfirm = {
+                pendingSelfRelease = null
+                startSelfUpdate(release, showProgressDialog = true)
+            },
+            onDismiss = { pendingSelfRelease = null },
+        )
+    }
+
+    if (showUpToDateDialog) {
+        UpdateConfirmDialog(
+            currentVersion = version,
+            newVersion = version,
+            installerName = "",
+            isUpToDate = true,
+            onConfirm = { showUpToDateDialog = false },
+            onDismiss = { showUpToDateDialog = false },
+        )
+    }
+
+    if (selfUpdatePhase != FlowPhase.IDLE) {
+        UpdateDialog(
+            phase = selfUpdatePhase,
+            progress = selfUpdateProgress,
+            message = selfUpdateMessage,
+            onCancel = {
+                selfUpdateCancelled = true
+                selfBusy = false
+                selfUpdatePhase = FlowPhase.IDLE
+            },
+            onDismiss = {
+                selfUpdatePhase = FlowPhase.IDLE
+                selfUpdateProgress = null
+            },
         )
     }
 }
