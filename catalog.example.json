@@ -1,53 +1,91 @@
 {
-  "sources": [
+  "schemaVersion": 2,
+  "apps": [
     {
-      "owner": {
+      "id": "dev.nyawit.launcher",
+      "name": "Nyawit Launcher",
+      "description": "Launcher aplikasi Nyawit untuk Android, TV, dan desktop.",
+      "category": "Launcher",
+      "platforms": ["android", "tv", "desktop"],
+      "accent": "#3DDC97",
+      "pinned": true,
+      "developer": {
         "name": "nyawit-dev",
-        "web": "https://nyawit-dev.github.io/"
+        "website": "https://nyawit-dev.github.io/"
       },
-      "repo": [
-        {
-          "type": "app",
-          "name": "nyawit-dev/nyawit-music",
-          "url": "https://github.com/ringga-dev/portfolio-v2",
-          "label": "Nyawit Music",
-          "description": "Pemutar musik dengan dukungan Android TV.",
-          "category": "Musik",
-          "platforms": [
-            "android",
-            "tv"
-          ],
-          "packageName": "dev.nyawit.music",
-          "accent": "#5AA9E6"
-        },
-        {
-          "type": "repo",
-          "name": "nyawit-dev/nyawit-launcher",
-          "label": "Nyawit Launcher",
-          "description": "Launcher aplikasi Nyawit untuk Android, TV, dan desktop.",
-          "category": "Launcher",
-          "platforms": [
-            "android",
-            "tv",
-            "desktop"
-          ],
-          "packageName": "dev.nyawit.launcher",
-          "accent": "#3DDC97",
-          "pinned": true
-        },
-        {
-          "type": "app",
-          "name": "aplikasi-manual",
-          "label": "Aplikasi Manual",
-          "description": "Entri manual tanpa perlu repo terdeteksi otomatis.",
-          "category": "Aplikasi",
-          "platforms": [
-            "desktop"
-          ],
-          "packageName": "dev.nyawit.aplikasimanual",
-          "accent": "#9B8CFF"
-        }
-      ]
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/nyawit-launcher"
+      }
+    },
+    {
+      "id": "com.contoh.apklangsung",
+      "name": "Aplikasi APK Eksternal",
+      "description": "Contoh aplikasi di luar GitHub dengan 1 versi APK.",
+      "category": "Aplikasi",
+      "platforms": ["android"],
+      "accent": "#FFB454",
+      "developer": {
+        "name": "Developer Eksternal",
+        "website": "https://example.com"
+      },
+      "source": {
+        "kind": "url",
+        "releases": [
+          {
+            "version": "1.0.0",
+            "changelog": "Rilis awal.",
+            "downloads": {
+              "android": "https://example.com/downloads/aplikasi-v1.0.0.apk"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "com.contoh.gameeksternal",
+      "name": "Game Eksternal Multi-Platform",
+      "description": "Contoh aplikasi di luar GitHub dengan pilihan versi dan installer per platform.",
+      "category": "Game",
+      "platforms": ["android", "tv", "desktop"],
+      "accent": "#F2789F",
+      "developer": {
+        "name": "Developer Eksternal",
+        "website": "https://example.com"
+      },
+      "source": {
+        "kind": "url",
+        "releases": [
+          {
+            "version": "1.2.0",
+            "changelog": "Penambahan level baru dan dukungan desktop.",
+            "downloads": {
+              "android": "https://example.com/downloads/game-v1.2.0.apk",
+              "tv": "https://example.com/downloads/game-tv-v1.2.0.apk",
+              "windows": "https://example.com/downloads/game-v1.2.0.msi",
+              "linux": "https://example.com/downloads/game-v1.2.0.deb",
+              "mac": "https://example.com/downloads/game-v1.2.0.dmg"
+            }
+          },
+          {
+            "version": "1.0.0",
+            "url": "https://example.com/downloads/game-v1.0.0.apk",
+            "changelog": "Rilis awal (Android)."
+          }
+        ]
+      }
+    },
+    {
+      "id": "com.contoh.jsonfeed",
+      "name": "Aplikasi Feed JSON",
+      "description": "Contoh aplikasi di luar GitHub yang daftar versinya diambil dari URL JSON.",
+      "category": "Aplikasi",
+      "platforms": ["android", "desktop"],
+      "accent": "#5AA9E6",
+      "source": {
+        "kind": "url",
+        "releasesUrl": "https://example.com/releases.json"
+      }
     }
   ]
 }

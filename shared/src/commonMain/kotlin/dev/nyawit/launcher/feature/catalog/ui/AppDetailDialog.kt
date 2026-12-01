@@ -391,10 +391,10 @@ fun AppDetailDialog(
                     Spacer(Modifier.height(20.dp))
 
                     // Action buttons
-                    Row(
-                        Modifier.fillMaxWidth(),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val chosen = selectedVersion
                         val installChosenOrDefault = {
@@ -479,8 +479,6 @@ fun AppDetailDialog(
                                 textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Bold),
                             )
                         }
-
-                        Spacer(Modifier.weight(1f))
 
                         ComicButton(
                             text = stringResource(Res.string.btn_close),

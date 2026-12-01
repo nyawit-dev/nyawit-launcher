@@ -4,27 +4,40 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.nyawit.launcher.core.db.CustomAppEntity
+import dev.nyawit.launcher.core.db.getNyawitDatabase
 import dev.nyawit.launcher.core.ui.AppLanguage
 import dev.nyawit.launcher.core.ui.ComicSoundPlayer
 import dev.nyawit.launcher.core.ui.LanguageController
 import dev.nyawit.launcher.core.ui.ScalePreference
 import dev.nyawit.launcher.theme.ThemeController
 import dev.nyawit.launcher.theme.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+enum class CatalogSourceMode {
+    GITHUB,
+    BUNDLED,
+}
 
 @Serializable
 data class CustomAppData(
     val id: String,
     val name: String,
-    val downloadUrl: String,
+    val sourceKind: String = "url",
+    val downloadUrl: String = "",
     val version: String = "1.0.0",
     val packageName: String = "",
     val category: String = "Aplikasi",
     val description: String = "",
     val platforms: List<String> = listOf("android", "desktop"),
     val releasesUrl: String = "",
+    val platformDownloads: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -39,6 +52,7 @@ data class LauncherSettingsData(
     val customCatalogUrl: String = "",
     val minimizeToTray: Boolean = true,
     val startOnBoot: Boolean = false,
+    val catalogSourceMode: String = CatalogSourceMode.GITHUB.name,
     val customApps: List<CustomAppData> = emptyList(),
 )
 
@@ -52,6 +66,8 @@ class SettingsController(
     val languageController: LanguageController,
 ) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+    private val dbScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val db by lazy { runCatching { getNyawitDatabase(platformContext) }.getOrNull() }
 
     var scalePreference by mutableStateOf(ScalePreference.AUTO)
         private set
@@ -77,15 +93,62 @@ class SettingsController(
     var startOnBoot by mutableStateOf(false)
         private set
 
+    var catalogSourceMode by mutableStateOf(CatalogSourceMode.GITHUB)
+        private set
+
     var customApps by mutableStateOf<List<CustomAppData>>(emptyList())
         private set
 
     init {
         load()
+        loadCustomAppsFromRoom()
         ComicSoundPlayer.enabled = soundEffectsEnabled
         themeController.onModeChanged = { save() }
         languageController.onLanguageChanged = { save() }
     }
+
+    private fun loadCustomAppsFromRoom() {
+        dbScope.launch {
+            val dao = db?.catalogDao() ?: return@launch
+            val fromRoom = runCatching { dao.getCustomApps().map { it.toCustomAppData() } }.getOrDefault(emptyList())
+            if (fromRoom.isNotEmpty()) {
+                customApps = fromRoom
+            } else if (customApps.isNotEmpty()) {
+                // Migrasi otomatis aplikasi kustom lama ke Room DB
+                runCatching { dao.upsertCustomApps(customApps.map { it.toEntity() }) }
+            }
+        }
+    }
+
+    private fun CustomAppData.toEntity(): CustomAppEntity = CustomAppEntity(
+        id = id,
+        name = name,
+        sourceKind = sourceKind,
+        downloadUrl = downloadUrl,
+        version = version,
+        packageName = packageName,
+        category = category,
+        description = description,
+        platformsCsv = platforms.joinToString(","),
+        releasesUrl = releasesUrl,
+        platformDownloadsJson = json.encodeToString(platformDownloads),
+    )
+
+    private fun CustomAppEntity.toCustomAppData(): CustomAppData = CustomAppData(
+        id = id,
+        name = name,
+        sourceKind = sourceKind,
+        downloadUrl = downloadUrl,
+        version = version,
+        packageName = packageName,
+        category = category,
+        description = description,
+        platforms = platformsCsv.split(',').map { it.trim() }.filter { it.isNotBlank() },
+        releasesUrl = releasesUrl,
+        platformDownloads = runCatching {
+            json.decodeFromString<Map<String, String>>(platformDownloadsJson)
+        }.getOrDefault(emptyMap()),
+    )
 
     fun load() {
         val raw = readLauncherSettings(platformContext) ?: return
@@ -108,6 +171,9 @@ class SettingsController(
             customCatalogUrl = data.customCatalogUrl
             minimizeToTray = data.minimizeToTray
             startOnBoot = data.startOnBoot
+            catalogSourceMode = CatalogSourceMode.entries.find {
+                it.name.equals(data.catalogSourceMode, ignoreCase = true)
+            } ?: CatalogSourceMode.GITHUB
             customApps = data.customApps
         } catch (_: Throwable) {
             // Fallback ke default bila terjadi korupsi file konfigurasi
@@ -127,6 +193,7 @@ class SettingsController(
                 customCatalogUrl = customCatalogUrl,
                 minimizeToTray = minimizeToTray,
                 startOnBoot = startOnBoot,
+                catalogSourceMode = catalogSourceMode.name,
                 customApps = customApps,
             )
             writeLauncherSettings(json.encodeToString(data), platformContext)
@@ -190,14 +257,25 @@ class SettingsController(
         save()
     }
 
+    fun updateCatalogSourceMode(mode: CatalogSourceMode) {
+        catalogSourceMode = mode
+        save()
+    }
+
     fun addCustomApp(app: CustomAppData) {
         customApps = (customApps.filterNot { it.id == app.id } + app)
         save()
+        dbScope.launch {
+            runCatching { db?.catalogDao()?.upsertCustomApp(app.toEntity()) }
+        }
     }
 
     fun removeCustomApp(id: String) {
         customApps = customApps.filterNot { it.id == id }
         save()
+        dbScope.launch {
+            runCatching { db?.catalogDao()?.deleteCustomApp(id) }
+        }
     }
 
     fun exportSettings(): String = json.encodeToString(
@@ -236,6 +314,9 @@ class SettingsController(
             customCatalogUrl = data.customCatalogUrl
             minimizeToTray = data.minimizeToTray
             startOnBoot = data.startOnBoot
+            catalogSourceMode = CatalogSourceMode.entries.find {
+                it.name.equals(data.catalogSourceMode, ignoreCase = true)
+            } ?: CatalogSourceMode.GITHUB
             customApps = data.customApps
             save()
             true

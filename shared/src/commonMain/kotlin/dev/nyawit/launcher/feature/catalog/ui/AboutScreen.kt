@@ -205,44 +205,90 @@ fun AboutScreen(
                     shape = RoundedCornerShape(8.dp),
                     backgroundColor = c.Surface,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = c.PrimaryMuted,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(2.dp, c.Primary),
-                                modifier = Modifier.size(42.dp),
+                    if (isNarrow) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Box(Modifier.fillMaxSize(), Alignment.Center) {
-                                    SettingsIcon(Modifier.size(22.dp), color = c.Primary)
+                                Surface(
+                                    color = c.PrimaryMuted,
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(2.dp, c.Primary),
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                                        SettingsIcon(Modifier.size(20.dp), color = c.Primary)
+                                    }
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(Res.string.settings_title).uppercase(),
+                                        style = NyawitType.Subtitle,
+                                        color = c.Text,
+                                        fontWeight = FontWeight.Black,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.settings_subtitle),
+                                        style = NyawitType.Caption,
+                                        color = c.Muted,
+                                    )
+                                }
+                            }
+                            ComicButton(
+                                text = stringResource(Res.string.settings_btn_open),
+                                onClick = onOpenSettings,
+                                variant = ComicButtonVariant.PRIMARY,
+                                shadowOffset = 2.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    color = c.PrimaryMuted,
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(2.dp, c.Primary),
+                                    modifier = Modifier.size(42.dp),
+                                ) {
+                                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                                        SettingsIcon(Modifier.size(22.dp), color = c.Primary)
+                                    }
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(Res.string.settings_title).uppercase(),
+                                        style = NyawitType.Subtitle,
+                                        color = c.Text,
+                                        fontWeight = FontWeight.Black,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.settings_subtitle),
+                                        style = NyawitType.Caption,
+                                        color = c.Muted,
+                                    )
                                 }
                             }
                             Spacer(Modifier.width(14.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(Res.string.settings_title).uppercase(),
-                                    style = NyawitType.Subtitle,
-                                    color = c.Text,
-                                    fontWeight = FontWeight.Black,
-                                )
-                                Text(
-                                    text = stringResource(Res.string.settings_subtitle),
-                                    style = NyawitType.Caption,
-                                    color = c.Muted,
-                                )
-                            }
+                            ComicButton(
+                                text = stringResource(Res.string.settings_btn_open),
+                                onClick = onOpenSettings,
+                                variant = ComicButtonVariant.PRIMARY,
+                                shadowOffset = 2.dp,
+                            )
                         }
-
-                        ComicButton(
-                            text = stringResource(Res.string.settings_btn_open),
-                            onClick = onOpenSettings,
-                            variant = ComicButtonVariant.PRIMARY,
-                            shadowOffset = 2.dp,
-                        )
                     }
                 }
             }

@@ -1,95 +1,101 @@
 {
-  "sources": [
+  "schemaVersion": 2,
+  "apps": [
     {
-      "owner": {
+      "id": "dev.nyawit.music",
+      "name": "Nyawit Music",
+      "description": "Pemutar musik dengan dukungan Android TV.",
+      "category": "Musik",
+      "platforms": ["android", "tv", "desktop"],
+      "accent": "#5AA9E6",
+      "developer": {
         "name": "nyawit-dev",
-        "web": "https://nyawit-dev.github.io/"
+        "website": "https://nyawit-dev.github.io/"
       },
-      "repo": [
-        {
-          "type": "repo",
-          "name": "nyawit-dev/nyawit-music",
-          "label": "Nyawit Music",
-          "description": "Pemutar musik dengan dukungan Android TV.",
-          "category": "Musik",
-          "platforms": [
-            "android",
-            "tv",
-            "desktop"
-          ],
-          "packageName": "dev.nyawit.music",
-          "accent": "#5AA9E6"
-        },
-        {
-          "type": "repo",
-          "name": "nyawit-dev/nyawit-api",
-          "label": "Nyawit API",
-          "description": "API IDE dan testing environment lokal-first yang git-friendly.",
-          "category": "Aplikasi",
-          "platforms": [
-            "desktop"
-          ],
-          "packageName": "dev.nyawit.api",
-          "accent": "#54C5EB"
-        },
-        {
-          "type": "repo",
-          "name": "nyawit-dev/garis-arcade",
-          "label": "Garis Arcade",
-          "description": "Kumpulan game klasik: Snake, 2048, dan Tetris.",
-          "category": "Game",
-          "platforms": [
-            "android"
-          ],
-          "packageName": "dev.nyawit.garisarcade",
-          "accent": "#FFB454"
-        },
-        {
-          "type": "repo",
-          "name": "nyawit-dev/garis_game",
-          "label": "Garis Game",
-          "description": "Tetris Kotlin Compose.",
-          "category": "Game",
-          "platforms": [
-            "android"
-          ],
-          "packageName": "ngga.ring.garisgame",
-          "accent": "#F2789F"
-        },
-        {
-          "type": "repo",
-          "name": "nyawit-dev/monopoly-kmp",
-          "label": "Monopoly KMP",
-          "description": "Game monopoli Kotlin Multiplatform.",
-          "category": "Game",
-          "platforms": [
-            "android"
-          ],
-          "packageName": "com.unknown.unknownapp",
-          "accent": "#9B8CFF"
-        }
-      ]
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/nyawit-music"
+      }
     },
     {
-      "owner": {
-        "name": "xiaoyouchr",
-        "web": "https://github.com/xiaoyouchr"
+      "id": "dev.nyawit.api",
+      "name": "Nyawit API",
+      "description": "API IDE dan testing environment lokal-first yang git-friendly.",
+      "category": "Aplikasi",
+      "platforms": ["desktop"],
+      "accent": "#54C5EB",
+      "developer": {
+        "name": "nyawit-dev",
+        "website": "https://nyawit-dev.github.io/"
       },
-      "repo": [
-        {
-          "type": "repo",
-          "name": "xiaoyouchr/ghost-downloader-3",
-          "label": "Ghost Downloader",
-          "description": "Downloader multi-protokol untuk Android dan desktop: HTTP, FTP, BitTorrent, magnet, dan streaming.",
-          "category": "Aplikasi",
-          "platforms": [
-            "android",
-            "desktop"
-          ],
-          "packageName": "com.xychr.ghostdownloader",
-          "accent": "#3DDC97"
-        }
-      ]
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/nyawit-api"
+      }
+    },
+    {
+      "id": "dev.nyawit.garisarcade",
+      "name": "Garis Arcade",
+      "description": "Kumpulan game klasik: Snake, 2048, dan Tetris.",
+      "category": "Game",
+      "platforms": ["android"],
+      "accent": "#FFB454",
+      "developer": {
+        "name": "nyawit-dev",
+        "website": "https://nyawit-dev.github.io/"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/garis-arcade"
+      }
+    },
+    {
+      "id": "ngga.ring.garisgame",
+      "name": "Garis Game",
+      "description": "Tetris Kotlin Compose.",
+      "category": "Game",
+      "platforms": ["android"],
+      "accent": "#F2789F",
+      "developer": {
+        "name": "nyawit-dev",
+        "website": "https://nyawit-dev.github.io/"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/garis_game"
+      }
+    },
+    {
+      "id": "com.unknown.unknownapp",
+      "name": "Monopoly KMP",
+      "description": "Game monopoli Kotlin Multiplatform.",
+      "category": "Game",
+      "platforms": ["android"],
+      "accent": "#9B8CFF",
+      "developer": {
+        "name": "nyawit-dev",
+        "website": "https://nyawit-dev.github.io/"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "nyawit-dev/monopoly-kmp"
+      }
+    },
+    {
+      "id": "com.xychr.ghostdownloader",
+      "name": "Ghost Downloader",
+      "description": "Downloader multi-protokol untuk Android dan desktop: HTTP, FTP, BitTorrent, magnet, dan streaming.",
+      "category": "Aplikasi",
+      "platforms": ["android", "desktop"],
+      "accent": "#3DDC97",
+      "developer": {
+        "name": "xiaoyouchr",
+        "website": "https://github.com/xiaoyouchr"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "xiaoyouchr/ghost-downloader-3"
+      }
     }
   ]
 }

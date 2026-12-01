@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nyawit.launcher.core.db.getNyawitDatabase
 import dev.nyawit.launcher.core.platform.AppPlatform
+import dev.nyawit.launcher.core.platform.CatalogSourceMode
 import dev.nyawit.launcher.core.platform.LocalSettingsController
 import dev.nyawit.launcher.core.platform.clearCatalogCache
 import dev.nyawit.launcher.core.platform.currentAppPlatform
@@ -88,7 +93,9 @@ import nyawit_launcher.shared.generated.resources.settings_title
 import org.jetbrains.compose.resources.stringResource
 import dev.nyawit.launcher.theme.colorsFor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     platformContext: Any? = null,
@@ -98,6 +105,7 @@ fun SettingsScreen(
 ) {
     val c = LocalNyawitColors.current
     val settingsController = LocalSettingsController.current
+    val scope = rememberCoroutineScope()
     val profile = rememberDeviceProfile()
     val isNarrow = profile.kind == ScreenKind.PHONE || profile.widthDp < 680f
     var cacheClearedNotice by remember { mutableStateOf(false) }
@@ -146,36 +154,36 @@ fun SettingsScreen(
                     dotColor = c.Primary.copy(alpha = 0.08f),
                 )
 
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(if (isNarrow) 14.dp else 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Surface(
                             color = c.Surface,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(2.dp, c.ComicInk),
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(if (isNarrow) 42.dp else 48.dp),
                         ) {
                             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                                SettingsIcon(Modifier.size(24.dp), color = c.Primary)
+                                SettingsIcon(Modifier.size(if (isNarrow) 20.dp else 24.dp), color = c.Primary)
                             }
                         }
 
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                        Column(Modifier.weight(1f)) {
+                            FlowRow(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
                                     text = stringResource(Res.string.settings_title).uppercase(),
-                                    style = NyawitType.Wordmark,
+                                    style = if (isNarrow) NyawitType.Title else NyawitType.Wordmark,
                                     fontWeight = FontWeight.Black,
                                     color = c.Text,
                                 )
@@ -188,18 +196,28 @@ fun SettingsScreen(
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = stringResource(Res.string.settings_subtitle),
-                                style = NyawitType.Body,
+                                style = if (isNarrow) NyawitType.Caption else NyawitType.Body,
                                 color = c.Muted,
+                            )
+                        }
+
+                        if (!isNarrow && onBack != null) {
+                            ComicButton(
+                                text = "KEMBALI",
+                                onClick = onBack,
+                                variant = ComicButtonVariant.SECONDARY,
+                                shadowOffset = 2.dp,
                             )
                         }
                     }
 
-                    if (onBack != null) {
+                    if (isNarrow && onBack != null) {
                         ComicButton(
                             text = "KEMBALI",
                             onClick = onBack,
                             variant = ComicButtonVariant.SECONDARY,
                             shadowOffset = 2.dp,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -300,32 +318,61 @@ fun SettingsScreen(
                     borderWidth = 1.5.dp,
                     shadowOffset = 2.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(Res.string.settings_auto_check_title),
-                                style = NyawitType.Subtitle,
-                                color = c.Text,
-                                fontWeight = FontWeight.Black,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = stringResource(Res.string.settings_auto_check_desc),
-                                style = NyawitType.Body,
-                                color = c.Muted,
+                    if (isNarrow) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = stringResource(Res.string.settings_auto_check_title),
+                                    style = NyawitType.Subtitle,
+                                    color = c.Text,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = stringResource(Res.string.settings_auto_check_desc),
+                                    style = NyawitType.Caption,
+                                    color = c.Muted,
+                                )
+                            }
+                            ComicButton(
+                                text = if (settingsController.autoCheckUpdates) "AKTIF" else "NONAKTIF",
+                                onClick = { settingsController.setAutoCheck(!settingsController.autoCheckUpdates) },
+                                variant = if (settingsController.autoCheckUpdates) ComicButtonVariant.PRIMARY else ComicButtonVariant.SECONDARY,
+                                shadowOffset = 2.dp,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        Spacer(Modifier.width(16.dp))
-                        ComicButton(
-                            text = if (settingsController.autoCheckUpdates) "AKTIF" else "NONAKTIF",
-                            onClick = { settingsController.setAutoCheck(!settingsController.autoCheckUpdates) },
-                            variant = if (settingsController.autoCheckUpdates) ComicButtonVariant.PRIMARY else ComicButtonVariant.SECONDARY,
-                            shadowOffset = 2.dp,
-                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(Res.string.settings_auto_check_title),
+                                    style = NyawitType.Subtitle,
+                                    color = c.Text,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = stringResource(Res.string.settings_auto_check_desc),
+                                    style = NyawitType.Body,
+                                    color = c.Muted,
+                                )
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            ComicButton(
+                                text = if (settingsController.autoCheckUpdates) "AKTIF" else "NONAKTIF",
+                                onClick = { settingsController.setAutoCheck(!settingsController.autoCheckUpdates) },
+                                variant = if (settingsController.autoCheckUpdates) ComicButtonVariant.PRIMARY else ComicButtonVariant.SECONDARY,
+                                shadowOffset = 2.dp,
+                            )
+                        }
                     }
                 }
             }
@@ -344,14 +391,18 @@ fun SettingsScreen(
                         borderWidth = 1.5.dp,
                         shadowOffset = 2.dp,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
+                        val onCleanResidual = {
+                            val freed = clearAllDownloadedFiles(platformContext)
+                            downloadFilesSize = getDownloadedFilesSize(platformContext)
+                            cleanedBytesNotice = "${formatByteSize(freed)} berkas installer berhasil dibersihkan!"
+                        }
+                        if (isNarrow) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                FlowRow(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
@@ -366,25 +417,59 @@ fun SettingsScreen(
                                         contentColor = if (downloadFilesSize > 0) c.OnWarning else c.Muted,
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "Paket instalasi (.zip, .exe, .apk) sementara di direktori unduhan perangkat.",
-                                    style = NyawitType.Body,
+                                    style = NyawitType.Caption,
                                     color = c.Muted,
                                 )
+                                ComicButton(
+                                    text = "BERSIHKAN RESIDU",
+                                    onClick = onCleanResidual,
+                                    enabled = downloadFilesSize > 0L,
+                                    variant = ComicButtonVariant.DANGER,
+                                    shadowOffset = 2.dp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
-                            Spacer(Modifier.width(14.dp))
-                            ComicButton(
-                                text = "BERSIHKAN RESIDU",
-                                onClick = {
-                                    val freed = clearAllDownloadedFiles(platformContext)
-                                    downloadFilesSize = getDownloadedFilesSize(platformContext)
-                                    cleanedBytesNotice = "${formatByteSize(freed)} berkas installer berhasil dibersihkan!"
-                                },
-                                enabled = downloadFilesSize > 0L,
-                                variant = ComicButtonVariant.DANGER,
-                                shadowOffset = 2.dp,
-                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    FlowRow(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "BERKAS INSTALLER TERSIMPAN",
+                                            style = NyawitType.Subtitle,
+                                            color = c.Text,
+                                            fontWeight = FontWeight.Black,
+                                        )
+                                        ComicBadge(
+                                            text = formatByteSize(downloadFilesSize),
+                                            containerColor = if (downloadFilesSize > 0) c.Warning else c.SurfaceHighlight,
+                                            contentColor = if (downloadFilesSize > 0) c.OnWarning else c.Muted,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Paket instalasi (.zip, .exe, .apk) sementara di direktori unduhan perangkat.",
+                                        style = NyawitType.Body,
+                                        color = c.Muted,
+                                    )
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                ComicButton(
+                                    text = "BERSIHKAN RESIDU",
+                                    onClick = onCleanResidual,
+                                    enabled = downloadFilesSize > 0L,
+                                    variant = ComicButtonVariant.DANGER,
+                                    shadowOffset = 2.dp,
+                                )
+                            }
                         }
                     }
 
@@ -399,38 +484,72 @@ fun SettingsScreen(
                     ComicDivider(dashed = true)
 
                     // Item B: Pembersih Cache Katalog
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
+                    val onClearCache: () -> Unit = {
+                        val success = clearCatalogCache(platformContext)
+                        scope.launch {
+                            runCatching {
+                                val dao = getNyawitDatabase(platformContext).catalogDao()
+                                dao.clearCachedApps()
+                                dao.clearCatalogMeta()
+                            }
+                            if (success) {
+                                cacheClearedNotice = true
+                                onCatalogCacheCleared?.invoke()
+                            }
+                        }
+                    }
+                    if (isNarrow) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             Text(
                                 text = "CACHE KATALOG APLIKASI",
                                 style = NyawitType.Subtitle,
                                 color = c.Text,
                                 fontWeight = FontWeight.Black,
                             )
-                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = "Menyimpan data daftar aplikasi dan metadata dari server repositori.",
-                                style = NyawitType.Body,
+                                style = NyawitType.Caption,
                                 color = c.Muted,
                             )
+                            ComicButton(
+                                text = stringResource(Res.string.settings_btn_clear_cache),
+                                onClick = onClearCache,
+                                variant = ComicButtonVariant.SECONDARY,
+                                shadowOffset = 2.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
-                        Spacer(Modifier.width(14.dp))
-                        ComicButton(
-                            text = stringResource(Res.string.settings_btn_clear_cache),
-                            onClick = {
-                                val success = clearCatalogCache(platformContext)
-                                if (success) {
-                                    cacheClearedNotice = true
-                                    onCatalogCacheCleared?.invoke()
-                                }
-                            },
-                            variant = ComicButtonVariant.SECONDARY,
-                            shadowOffset = 2.dp,
-                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "CACHE KATALOG APLIKASI",
+                                    style = NyawitType.Subtitle,
+                                    color = c.Text,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = "Menyimpan data daftar aplikasi dan metadata dari server repositori.",
+                                    style = NyawitType.Body,
+                                    color = c.Muted,
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            ComicButton(
+                                text = stringResource(Res.string.settings_btn_clear_cache),
+                                onClick = onClearCache,
+                                variant = ComicButtonVariant.SECONDARY,
+                                shadowOffset = 2.dp,
+                            )
+                        }
                     }
 
                     AnimatedVisibility(visible = cacheClearedNotice, enter = fadeIn(), exit = fadeOut()) {
@@ -449,10 +568,10 @@ fun SettingsScreen(
                 description = "Efek suara mekanis 8-bit saat modul ditekan, D-Pad TV berpindah, dan aplikasi selesai dipasang.",
                 badge = if (settingsController.soundEffectsEnabled) "AKTIF // 8-BIT" else "SENYAP",
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ComicFilterChip(
                         text = if (settingsController.soundEffectsEnabled) "EFEK SUARA: AKTIF" else "EFEK SUARA: SENYAP",
@@ -475,57 +594,100 @@ fun SettingsScreen(
                 }
             }
 
-            // Seksi: Repositori / Katalog Kustom
+            // Seksi: Sumber Katalog (Repo GitHub vs Build Langsung) & Repositori Kustom
             var customUrlInput by remember(settingsController.customCatalogUrl) {
                 mutableStateOf(settingsController.customCatalogUrl)
             }
             var repoSavedNotice by remember { mutableStateOf(false) }
+            val isBundledMode = settingsController.catalogSourceMode == CatalogSourceMode.BUNDLED
 
             SettingsSectionCard(
-                title = "REPOSITORI KATALOG KUSTOM",
-                description = "URL endpoint JSON eksternal untuk menambahkan atau menyesuaikan daftar aplikasi komunitas.",
-                badge = if (settingsController.customCatalogUrl.isNotBlank()) "KUSTOM" else "OFFICIAL",
+                title = "SUMBER & REPOSITORI KATALOG",
+                description = "Pilih apakah daftar aplikasi diambil online dari repo GitHub atau langsung dari katalog bawaan build.",
+                badge = when {
+                    isBundledMode -> "BUILD LANGSUNG"
+                    settingsController.customCatalogUrl.isNotBlank() -> "KUSTOM"
+                    else -> "REPO GITHUB"
+                },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ComicSearchBar(
-                        query = customUrlInput,
-                        onQueryChange = { customUrlInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        ComicButton(
-                            text = "SIMPAN REPO",
+                        ComicFilterChip(
+                            text = "REPO GITHUB (ONLINE)",
+                            selected = !isBundledMode,
                             onClick = {
-                                settingsController.updateCustomCatalog(customUrlInput)
+                                settingsController.updateCatalogSourceMode(CatalogSourceMode.GITHUB)
                                 repoSavedNotice = true
                                 onCatalogCacheCleared?.invoke()
                             },
-                            variant = ComicButtonVariant.PRIMARY,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
-                        if (settingsController.customCatalogUrl.isNotBlank()) {
+                        ComicFilterChip(
+                            text = "BUILD LANGSUNG (BAWAAN)",
+                            selected = isBundledMode,
+                            onClick = {
+                                settingsController.updateCatalogSourceMode(CatalogSourceMode.BUNDLED)
+                                repoSavedNotice = true
+                                onCatalogCacheCleared?.invoke()
+                            },
+                        )
+                    }
+
+                    if (isBundledMode) {
+                        Text(
+                            text = "Katalog dimuat langsung dari berkas bawaan di dalam build aplikasi (tanpa mengunduh catalog.json dari GitHub).",
+                            style = NyawitType.Caption,
+                            color = c.Muted,
+                        )
+                    } else {
+                        ComicSearchBar(
+                            query = customUrlInput,
+                            onQueryChange = { customUrlInput = it },
+                            placeholder = "URL catalog.json kustom (kosong = repo GitHub resmi)",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             ComicButton(
-                                text = "RESET KE DEFAULT",
+                                text = "SIMPAN REPO",
                                 onClick = {
-                                    customUrlInput = ""
-                                    settingsController.updateCustomCatalog("")
+                                    settingsController.updateCustomCatalog(customUrlInput)
                                     repoSavedNotice = true
                                     onCatalogCacheCleared?.invoke()
                                 },
-                                variant = ComicButtonVariant.SECONDARY,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                variant = ComicButtonVariant.PRIMARY,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             )
+                            if (settingsController.customCatalogUrl.isNotBlank()) {
+                                ComicButton(
+                                    text = "RESET KE DEFAULT",
+                                    onClick = {
+                                        customUrlInput = ""
+                                        settingsController.updateCustomCatalog("")
+                                        repoSavedNotice = true
+                                        onCatalogCacheCleared?.invoke()
+                                    },
+                                    variant = ComicButtonVariant.SECONDARY,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
+
                     AnimatedVisibility(visible = repoSavedNotice, enter = fadeIn(), exit = fadeOut()) {
                         ComicNotice(
-                            text = if (settingsController.customCatalogUrl.isNotBlank())
-                                "URL katalog kustom berhasil disimpan. Katalog akan dimuat ulang!"
-                            else "Katalog dikembalikan ke repositori resmi.",
+                            text = when {
+                                isBundledMode -> "Sumber katalog beralih ke build langsung (bawaan aplikasi)."
+                                settingsController.customCatalogUrl.isNotBlank() ->
+                                    "URL katalog kustom berhasil disimpan. Katalog akan dimuat ulang!"
+                                else -> "Sumber katalog menggunakan repositori GitHub resmi."
+                            },
                             type = ComicNoticeType.SUCCESS,
                             onDismiss = { repoSavedNotice = false },
                         )
@@ -540,10 +702,10 @@ fun SettingsScreen(
                     description = "Konfigurasi jalannya launcher di background Windows/Linux.",
                     badge = "DESKTOP PC",
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         ComicFilterChip(
                             text = if (settingsController.minimizeToTray) "MINIMIZE KE TRAY: AKTIF" else "MINIMIZE KE TRAY: NONAKTIF",
@@ -577,10 +739,10 @@ fun SettingsScreen(
                 badge = "DATA PENGGUNA",
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         ComicButton(
                             text = "EKSPOR PENGATURAN",
@@ -589,6 +751,7 @@ fun SettingsScreen(
                             },
                             variant = ComicButtonVariant.SECONDARY,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = if (isNarrow) Modifier.fillMaxWidth() else Modifier,
                         )
 
                         ComicButton(
@@ -599,6 +762,7 @@ fun SettingsScreen(
                             },
                             variant = ComicButtonVariant.PRIMARY,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = if (isNarrow) Modifier.fillMaxWidth() else Modifier,
                         )
                     }
 
@@ -739,6 +903,7 @@ private fun ComicThemeCard(
         modifier = modifier
             .padding(bottom = shadowOffset, end = shadowOffset)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         // Shadow
         Box(
@@ -797,6 +962,7 @@ private fun ComicLanguageCard(
         modifier = modifier
             .padding(bottom = shadowOffset, end = shadowOffset)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         // Shadow
         Box(
@@ -863,12 +1029,14 @@ private fun SettingsSectionCard(
         backgroundColor = c.Surface,
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {

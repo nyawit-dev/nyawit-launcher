@@ -3,7 +3,6 @@ package dev.nyawit.launcher.core.platform
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -33,8 +32,6 @@ actual fun ProvideAppLocale(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext,
     ) {
-        key(language) {
-            content()
-        }
+        content()
     }
 }

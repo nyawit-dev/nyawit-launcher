@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nyawit.launcher.BuildConfig
+import dev.nyawit.launcher.BundledCatalog
 import dev.nyawit.launcher.core.platform.AppPlatform
+import dev.nyawit.launcher.core.platform.CatalogSourceMode
 import dev.nyawit.launcher.core.platform.appVersion
 import dev.nyawit.launcher.core.platform.currentAppPlatform
 import dev.nyawit.launcher.core.platform.LocalSettingsController
@@ -142,11 +144,12 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
     val currentPlatform = remember { currentAppPlatform() }
     val version = remember { appVersion(platformContext) }
     val settingsController = LocalSettingsController.current
-    val catalog = remember(settingsController.customCatalogUrl) {
+    val catalog = remember(settingsController.customCatalogUrl, settingsController.catalogSourceMode) {
         GitHubCatalog(
             localCatalogJson = localCatalogOverride(),
-            bundledCatalog = { Res.readBytes("files/catalog.json").decodeToString() },
+            bundledCatalog = { BundledCatalog.JSON },
             customCatalogUrlProvider = { settingsController.customCatalogUrl },
+            useBundledOnlyProvider = { settingsController.catalogSourceMode == CatalogSourceMode.BUNDLED },
             platformContext = platformContext,
         )
     }
@@ -447,11 +450,24 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         }
     }
 
-    LaunchedEffect(reloadKey) {
+    LaunchedEffect(reloadKey, settingsController.catalogSourceMode, settingsController.customCatalogUrl) {
         try {
-            apps = catalog.loadApps()
+            // 1. Tampilkan instan dari cache lokal / bawaan build (0ms, aman saat offline)
+            val cachedOrBundled = catalog.loadLocalApps()
+            if (cachedOrBundled.isNotEmpty()) {
+                apps = cachedOrBundled
+                loading = false
+            }
+            // 2. Segarkan diam-diam dari GitHub raw / URL kustom saat online
+            val fresh = catalog.refreshRemoteApps()
+            if (!fresh.isNullOrEmpty()) {
+                apps = fresh
+                error = null
+            }
         } catch (t: Throwable) {
-            error = t.message ?: "Gagal memuat katalog"
+            if (apps.isEmpty()) {
+                error = t.message ?: "Gagal memuat katalog"
+            }
         } finally {
             loading = false
         }
