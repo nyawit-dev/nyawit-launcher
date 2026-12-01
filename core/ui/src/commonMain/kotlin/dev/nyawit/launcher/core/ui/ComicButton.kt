@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -124,6 +125,7 @@ fun ComicButton(
 
     Box(
         modifier = modifier.padding(bottom = shadowOffset, end = shadowOffset),
+        propagateMinConstraints = true,
     ) {
         // Shadow layer
         if (variant != ComicButtonVariant.GHOST && isEffectivelyEnabled) {
@@ -161,7 +163,7 @@ fun ComicButton(
         ) {
             // Disabled hatch lines texture
             if (!isEffectivelyEnabled && !loading) {
-                Canvas(modifier = Modifier.matchParentSize()) {
+                Canvas(modifier = Modifier.matchParentSize().clipToBounds()) {
                     val step = 8.dp.toPx()
                     var x = -size.height
                     while (x < size.width) {

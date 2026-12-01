@@ -55,7 +55,7 @@ fun ComicSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = NyawitStrings.SEARCH_PLACEHOLDER,
+    placeholder: String = "",
     focusRequester: FocusRequester? = null,
     onSearch: (() -> Unit)? = null,
     readOnly: Boolean = false,

@@ -62,7 +62,6 @@ import dev.nyawit.launcher.core.ui.ComicPanel
 import dev.nyawit.launcher.core.ui.ComicSearchBar
 import dev.nyawit.launcher.core.ui.ComicSound
 import dev.nyawit.launcher.core.ui.ComicSoundPlayer
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.ScreenKind
 import dev.nyawit.launcher.core.ui.SettingsIcon
 import dev.nyawit.launcher.core.ui.rememberDeviceProfile
@@ -73,6 +72,20 @@ import dev.nyawit.launcher.feature.install.getDownloadedFilesSize
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
 import dev.nyawit.launcher.theme.ThemeMode
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.settings_auto_check_desc
+import nyawit_launcher.shared.generated.resources.settings_auto_check_title
+import nyawit_launcher.shared.generated.resources.settings_btn_clear_cache
+import nyawit_launcher.shared.generated.resources.settings_cache_cleared
+import nyawit_launcher.shared.generated.resources.settings_sec_appearance
+import nyawit_launcher.shared.generated.resources.settings_sec_appearance_desc
+import nyawit_launcher.shared.generated.resources.settings_sec_language
+import nyawit_launcher.shared.generated.resources.settings_sec_language_desc
+import nyawit_launcher.shared.generated.resources.settings_sec_updates
+import nyawit_launcher.shared.generated.resources.settings_sec_updates_desc
+import nyawit_launcher.shared.generated.resources.settings_subtitle
+import nyawit_launcher.shared.generated.resources.settings_title
+import org.jetbrains.compose.resources.stringResource
 import dev.nyawit.launcher.theme.colorsFor
 import kotlinx.coroutines.delay
 
@@ -161,7 +174,7 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = NyawitStrings.SETTINGS_TITLE.uppercase(),
+                                    text = stringResource(Res.string.settings_title).uppercase(),
                                     style = NyawitType.Wordmark,
                                     fontWeight = FontWeight.Black,
                                     color = c.Text,
@@ -174,7 +187,7 @@ fun SettingsScreen(
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = NyawitStrings.SETTINGS_SUBTITLE,
+                                text = stringResource(Res.string.settings_subtitle),
                                 style = NyawitType.Body,
                                 color = c.Muted,
                             )
@@ -194,8 +207,8 @@ fun SettingsScreen(
 
             // Section 1: Tema & Tampilan
             SettingsSectionCard(
-                title = NyawitStrings.SETTINGS_SEC_APPEARANCE,
-                description = NyawitStrings.SETTINGS_SEC_APPEARANCE_DESC,
+                title = stringResource(Res.string.settings_sec_appearance),
+                description = stringResource(Res.string.settings_sec_appearance_desc),
                 badge = "TEMA",
             ) {
                 val modes = ThemeMode.entries
@@ -242,8 +255,8 @@ fun SettingsScreen(
 
             // Section 2: Bahasa & Regional
             SettingsSectionCard(
-                title = NyawitStrings.SETTINGS_SEC_LANGUAGE,
-                description = NyawitStrings.SETTINGS_SEC_LANGUAGE_DESC,
+                title = stringResource(Res.string.settings_sec_language),
+                description = stringResource(Res.string.settings_sec_language_desc),
                 badge = "BAHASA",
             ) {
                 val languages = AppLanguage.entries
@@ -277,8 +290,8 @@ fun SettingsScreen(
 
             // Section 3: Sistem & Pembaruan
             SettingsSectionCard(
-                title = NyawitStrings.SETTINGS_SEC_UPDATES,
-                description = NyawitStrings.SETTINGS_SEC_UPDATES_DESC,
+                title = stringResource(Res.string.settings_sec_updates),
+                description = stringResource(Res.string.settings_sec_updates_desc),
                 badge = "OTOMATIS",
             ) {
                 ComicPanel(
@@ -294,14 +307,14 @@ fun SettingsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = NyawitStrings.SETTINGS_AUTO_CHECK_TITLE,
+                                text = stringResource(Res.string.settings_auto_check_title),
                                 style = NyawitType.Subtitle,
                                 color = c.Text,
                                 fontWeight = FontWeight.Black,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = NyawitStrings.SETTINGS_AUTO_CHECK_DESC,
+                                text = stringResource(Res.string.settings_auto_check_desc),
                                 style = NyawitType.Body,
                                 color = c.Muted,
                             )
@@ -407,7 +420,7 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.width(14.dp))
                         ComicButton(
-                            text = NyawitStrings.SETTINGS_BTN_CLEAR_CACHE,
+                            text = stringResource(Res.string.settings_btn_clear_cache),
                             onClick = {
                                 val success = clearCatalogCache(platformContext)
                                 if (success) {
@@ -422,7 +435,7 @@ fun SettingsScreen(
 
                     AnimatedVisibility(visible = cacheClearedNotice, enter = fadeIn(), exit = fadeOut()) {
                         ComicNotice(
-                            text = NyawitStrings.SETTINGS_CACHE_CLEARED,
+                            text = stringResource(Res.string.settings_cache_cleared),
                             type = ComicNoticeType.SUCCESS,
                             onDismiss = { cacheClearedNotice = false },
                         )

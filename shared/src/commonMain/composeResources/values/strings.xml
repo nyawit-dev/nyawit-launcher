@@ -109,4 +109,26 @@
     <string name="update_available_badge">PEMBARUAN TERSEDIA</string>
     <string name="update_up_to_date_title">Aplikasi Sudah Versi Terbaru</string>
     <string name="update_package_label">Paket rilis baru</string>
+
+    <!-- PARAMETERIZED / FORMATTED STRINGS (ID) -->
+    <string name="status_apps_registered">%1$d aplikasi terdaftar</string>
+    <string name="status_updates_available">%1$d pembaruan tersedia</string>
+    <string name="status_launcher_update">Update launcher %1$s</string>
+    <string name="progress_downloading_percent">Mengunduh %1$d%%</string>
+    <string name="notice_up_to_date">Aplikasi sudah versi terbaru (v%1$s)</string>
+    <string name="notice_updating_launcher">Memasang pembaruan launcher %1$s…</string>
+    <string name="notice_update_installed">Pembaruan launcher %1$s dipasang otomatis</string>
+    <string name="notice_update_failed">Gagal memperbarui launcher: %1$s</string>
+    <string name="notice_downloading_app">Mengunduh %1$s…</string>
+    <string name="notice_opening_installer">Membuka installer %1$s…</string>
+    <string name="notice_platform_not_supported">%1$s tidak menyediakan installer untuk platform ini</string>
+    <string name="notice_open_failed">Gagal membuka %1$s</string>
+    <string name="notice_open_failed_detail">Gagal membuka %1$s: %2$s</string>
+    <string name="section_category">Kategori %1$s</string>
+    <string name="section_app_count">%1$d Aplikasi</string>
+    <string name="section_update_count">%1$d update</string>
+    <string name="update_upgrade_prompt">Perbarui ke v%1$s?</string>
+    <string name="update_current_version_desc">Versi terpasang v%1$s</string>
+    <string name="update_up_to_date_desc">Versi saat ini v%1$s adalah rilis terbaru yang tersedia.</string>
+    <string name="update_ready_to_use">Versi v%1$s sudah terpasang dan siap digunakan.</string>
 </resources>

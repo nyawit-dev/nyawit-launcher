@@ -26,8 +26,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 fun ComicEmptyState(
     modifier: Modifier = Modifier,
-    title: String = NyawitStrings.EMPTY_APPS_TITLE,
-    description: String = NyawitStrings.EMPTY_APPS_DESC,
+    title: String = "",
+    description: String = "",
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {

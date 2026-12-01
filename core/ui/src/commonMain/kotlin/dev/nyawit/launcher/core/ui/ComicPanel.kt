@@ -51,7 +51,10 @@ fun ComicPanel(
     val shadowBg = shadowColor ?: c.ComicShadow
     val shadowBorder = c.ComicShadowRim
 
-    Box(modifier = modifier.padding(bottom = shadowOffset, end = shadowOffset)) {
+    Box(
+        modifier = modifier.padding(bottom = shadowOffset, end = shadowOffset),
+        propagateMinConstraints = true,
+    ) {
         // Hard offset comic shadow
         Box(
             modifier = Modifier

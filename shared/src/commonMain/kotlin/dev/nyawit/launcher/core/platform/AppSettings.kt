@@ -15,6 +15,19 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
+data class CustomAppData(
+    val id: String,
+    val name: String,
+    val downloadUrl: String,
+    val version: String = "1.0.0",
+    val packageName: String = "",
+    val category: String = "Aplikasi",
+    val description: String = "",
+    val platforms: List<String> = listOf("android", "desktop"),
+    val releasesUrl: String = "",
+)
+
+@Serializable
 data class LauncherSettingsData(
     val themeMode: String = ThemeMode.CYBER_OBSIDIAN.name,
     val language: String = AppLanguage.ID.name,
@@ -26,6 +39,7 @@ data class LauncherSettingsData(
     val customCatalogUrl: String = "",
     val minimizeToTray: Boolean = true,
     val startOnBoot: Boolean = false,
+    val customApps: List<CustomAppData> = emptyList(),
 )
 
 expect fun readLauncherSettings(platformContext: Any?): String?
@@ -63,6 +77,9 @@ class SettingsController(
     var startOnBoot by mutableStateOf(false)
         private set
 
+    var customApps by mutableStateOf<List<CustomAppData>>(emptyList())
+        private set
+
     init {
         load()
         ComicSoundPlayer.enabled = soundEffectsEnabled
@@ -91,6 +108,7 @@ class SettingsController(
             customCatalogUrl = data.customCatalogUrl
             minimizeToTray = data.minimizeToTray
             startOnBoot = data.startOnBoot
+            customApps = data.customApps
         } catch (_: Throwable) {
             // Fallback ke default bila terjadi korupsi file konfigurasi
         }
@@ -109,6 +127,7 @@ class SettingsController(
                 customCatalogUrl = customCatalogUrl,
                 minimizeToTray = minimizeToTray,
                 startOnBoot = startOnBoot,
+                customApps = customApps,
             )
             writeLauncherSettings(json.encodeToString(data), platformContext)
         } catch (_: Throwable) {}
@@ -171,6 +190,16 @@ class SettingsController(
         save()
     }
 
+    fun addCustomApp(app: CustomAppData) {
+        customApps = (customApps.filterNot { it.id == app.id } + app)
+        save()
+    }
+
+    fun removeCustomApp(id: String) {
+        customApps = customApps.filterNot { it.id == id }
+        save()
+    }
+
     fun exportSettings(): String = json.encodeToString(
         LauncherSettingsData(
             themeMode = themeController.mode.name,
@@ -183,6 +212,7 @@ class SettingsController(
             customCatalogUrl = customCatalogUrl,
             minimizeToTray = minimizeToTray,
             startOnBoot = startOnBoot,
+            customApps = customApps,
         ),
     )
 
@@ -206,6 +236,7 @@ class SettingsController(
             customCatalogUrl = data.customCatalogUrl
             minimizeToTray = data.minimizeToTray
             startOnBoot = data.startOnBoot
+            customApps = data.customApps
             save()
             true
         } catch (_: Throwable) {

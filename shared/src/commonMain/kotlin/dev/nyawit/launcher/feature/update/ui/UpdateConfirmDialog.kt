@@ -21,9 +21,17 @@ import dev.nyawit.launcher.core.ui.ComicButtonVariant
 import dev.nyawit.launcher.core.ui.ComicDialog
 import dev.nyawit.launcher.core.ui.ComicDivider
 import dev.nyawit.launcher.core.ui.ComicPanel
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.btn_cancel
+import nyawit_launcher.shared.generated.resources.btn_close
+import nyawit_launcher.shared.generated.resources.btn_update
+import nyawit_launcher.shared.generated.resources.update_current_version_desc
+import nyawit_launcher.shared.generated.resources.update_up_to_date_desc
+import nyawit_launcher.shared.generated.resources.update_up_to_date_title
+import nyawit_launcher.shared.generated.resources.update_upgrade_prompt
+import org.jetbrains.compose.resources.stringResource
 
 /** Konfirmasi sebelum launcher mengunduh installer pembaruan atau informasi versi mutakhir (Comic Style). */
 @Composable
@@ -37,7 +45,11 @@ fun UpdateConfirmDialog(
 ) {
     val c = LocalNyawitColors.current
 
-    val title = if (isUpToDate) NyawitStrings.UPDATE_UP_TO_DATE_TITLE else NyawitStrings.updateUpgradePrompt(newVersion)
+    val title = if (isUpToDate) {
+        stringResource(Res.string.update_up_to_date_title)
+    } else {
+        stringResource(Res.string.update_upgrade_prompt, newVersion)
+    }
     val badge = if (isUpToDate) "LATEST // V$currentVersion" else "UPDATE // V$newVersion"
 
     ComicDialog(
@@ -74,8 +86,11 @@ fun UpdateConfirmDialog(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (isUpToDate) NyawitStrings.updateUpToDateDesc(currentVersion)
-                            else NyawitStrings.updateCurrentVersionDesc(currentVersion),
+                            text = if (isUpToDate) {
+                                stringResource(Res.string.update_up_to_date_desc, currentVersion)
+                            } else {
+                                stringResource(Res.string.update_current_version_desc, currentVersion)
+                            },
                             style = NyawitType.Caption,
                             color = c.Muted,
                         )
@@ -123,7 +138,7 @@ fun UpdateConfirmDialog(
             ) {
                 if (isUpToDate) {
                     ComicButton(
-                        text = NyawitStrings.BTN_CLOSE,
+                        text = stringResource(Res.string.btn_close),
                         onClick = onDismiss,
                         variant = ComicButtonVariant.PRIMARY,
                         shadowOffset = 2.dp,
@@ -131,13 +146,13 @@ fun UpdateConfirmDialog(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ComicButton(
-                            text = NyawitStrings.BTN_CANCEL,
+                            text = stringResource(Res.string.btn_cancel),
                             onClick = onDismiss,
                             variant = ComicButtonVariant.SECONDARY,
                             shadowOffset = 2.dp,
                         )
                         ComicButton(
-                            text = NyawitStrings.BTN_UPDATE,
+                            text = stringResource(Res.string.btn_update),
                             onClick = onConfirm,
                             variant = ComicButtonVariant.PRIMARY,
                             burstBadge = "GO!",

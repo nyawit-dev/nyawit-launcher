@@ -61,11 +61,14 @@ import dev.nyawit.launcher.core.ui.ComicSoundPlayer
 import dev.nyawit.launcher.core.ui.DownloadIcon
 import dev.nyawit.launcher.core.ui.InfoIcon
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.tvFocusHighlight
 import dev.nyawit.launcher.feature.catalog.data.CatalogApp
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.progress_downloading_percent
+import nyawit_launcher.shared.generated.resources.progress_processing
+import org.jetbrains.compose.resources.stringResource
 
 enum class AppStatus { NOT_INSTALLED, INSTALLED, UPDATE_AVAILABLE, UNKNOWN }
 
@@ -274,7 +277,7 @@ fun AppCard(
                 ComicProgressBar(
                     progress = progress,
                     height = 20.dp,
-                    label = NyawitStrings.progressDownloadingPercent((progress * 100).toInt()),
+                    label = stringResource(Res.string.progress_downloading_percent, (progress * 100).toInt()),
                 )
             }
 
@@ -310,8 +313,8 @@ fun AppCard(
 
                 ComicButton(
                     text = when {
-                        busy && progress != null -> NyawitStrings.progressDownloadingPercent((progress * 100).toInt())
-                        busy -> NyawitStrings.PROGRESS_PROCESSING
+                        busy && progress != null -> stringResource(Res.string.progress_downloading_percent, (progress * 100).toInt())
+                        busy -> stringResource(Res.string.progress_processing)
                         isInstalled -> "JALANKAN!"
                         isUpdate -> "PERBARUI!"
                         else -> "PASANG!"

@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +75,8 @@ fun ComicProgressBar(
         )
     }
 
+    val trackShape = RoundedCornerShape(4.dp)
+
     Box(modifier = modifier.padding(bottom = 2.dp, end = 2.dp)) {
         // Shadow
         Box(
@@ -80,8 +84,8 @@ fun ComicProgressBar(
                 .fillMaxWidth()
                 .height(height)
                 .offset(x = 2.dp, y = 2.dp)
-                .background(Color(0xFF000000), RoundedCornerShape(4.dp))
-                .border(1.5.dp, c.ComicShadowRim, RoundedCornerShape(4.dp)),
+                .background(Color(0xFF000000), trackShape)
+                .border(1.5.dp, c.ComicShadowRim, trackShape),
         )
 
         // Track & Fill
@@ -89,8 +93,9 @@ fun ComicProgressBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .background(c.SurfaceRaised, RoundedCornerShape(4.dp))
-                .border(2.dp, c.ComicInk, RoundedCornerShape(4.dp)),
+                .clip(trackShape)
+                .background(c.SurfaceRaised, trackShape)
+                .border(2.dp, c.ComicInk, trackShape),
             contentAlignment = Alignment.CenterStart,
         ) {
             // Fill bar
@@ -98,6 +103,7 @@ fun ComicProgressBar(
                 modifier = Modifier
                     .fillMaxWidth(animatedProgress)
                     .fillMaxHeight()
+                    .clipToBounds()
                     .background(fill),
             ) {
                 // Diagonal hatched lines texture over progress (animated sliding lines)

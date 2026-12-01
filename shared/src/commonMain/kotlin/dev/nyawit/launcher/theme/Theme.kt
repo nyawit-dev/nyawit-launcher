@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.nyawit.launcher.core.platform.AppPlatform
 import dev.nyawit.launcher.core.platform.LocalSettingsController
+import dev.nyawit.launcher.core.platform.ProvideAppLocale
 import dev.nyawit.launcher.core.platform.SettingsController
 import dev.nyawit.launcher.core.platform.currentAppPlatform
 import dev.nyawit.launcher.core.platform.isTvPlatform
@@ -20,14 +21,12 @@ import dev.nyawit.launcher.core.ui.LanguageController
 import dev.nyawit.launcher.core.ui.LocalDeviceProfile
 import dev.nyawit.launcher.core.ui.LocalLanguageController
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
-import dev.nyawit.launcher.core.ui.LocalStrings
 import dev.nyawit.launcher.core.ui.LocalUiScale
 import dev.nyawit.launcher.core.ui.LocalWindowSize
 import dev.nyawit.launcher.core.ui.ResponsiveScale
 import dev.nyawit.launcher.core.ui.ScreenKind
 import dev.nyawit.launcher.core.ui.WindowSize
 import dev.nyawit.launcher.core.ui.calculateUiScale
-import dev.nyawit.launcher.core.ui.stringsFor
 
 /**
  * LauncherTheme: Mengintegrasikan pengaturan sistem, tema visual, dan responsivitas
@@ -45,7 +44,6 @@ fun LauncherTheme(
         SettingsController(platformContext, themeController, languageController)
     }
     val currentColors = colorsFor(themeController.mode)
-    val currentStrings = stringsFor(languageController.language)
 
     val baseDensity = LocalDensity.current
     val effectiveWindowSize = windowSize ?: WindowSize(1280, 720)
@@ -153,14 +151,15 @@ fun LauncherTheme(
         LocalThemeController provides themeController,
         LocalLanguageController provides languageController,
         LocalSettingsController provides settingsController,
-        LocalStrings provides currentStrings,
     ) {
-        MaterialTheme(colorScheme = colorScheme) {
-            androidx.compose.material3.Surface(
-                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                color = currentColors.Background,
-            ) {
-                content()
+        ProvideAppLocale(languageController.language) {
+            MaterialTheme(colorScheme = colorScheme) {
+                androidx.compose.material3.Surface(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    color = currentColors.Background,
+                ) {
+                    content()
+                }
             }
         }
     }

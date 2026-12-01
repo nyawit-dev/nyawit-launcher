@@ -109,4 +109,26 @@
     <string name="update_available_badge">UPDATE AVAILABLE</string>
     <string name="update_up_to_date_title">App is Up to Date</string>
     <string name="update_package_label">New release package</string>
+
+    <!-- PARAMETERIZED / FORMATTED STRINGS (EN) -->
+    <string name="status_apps_registered">%1$d apps registered</string>
+    <string name="status_updates_available">%1$d updates available</string>
+    <string name="status_launcher_update">Launcher update %1$s</string>
+    <string name="progress_downloading_percent">Downloading %1$d%%</string>
+    <string name="notice_up_to_date">Application is up to date (v%1$s)</string>
+    <string name="notice_updating_launcher">Installing launcher update %1$s…</string>
+    <string name="notice_update_installed">Launcher update %1$s installed automatically</string>
+    <string name="notice_update_failed">Failed to update launcher: %1$s</string>
+    <string name="notice_downloading_app">Downloading %1$s…</string>
+    <string name="notice_opening_installer">Opening installer for %1$s…</string>
+    <string name="notice_platform_not_supported">%1$s does not provide an installer for this platform</string>
+    <string name="notice_open_failed">Failed to open %1$s</string>
+    <string name="notice_open_failed_detail">Failed to open %1$s: %2$s</string>
+    <string name="section_category">Category %1$s</string>
+    <string name="section_app_count">%1$d Apps</string>
+    <string name="section_update_count">%1$d updates</string>
+    <string name="update_upgrade_prompt">Update to v%1$s?</string>
+    <string name="update_current_version_desc">Installed version v%1$s</string>
+    <string name="update_up_to_date_desc">Current version v%1$s is the latest release available.</string>
+    <string name="update_ready_to_use">Version v%1$s is installed and ready to use.</string>
 </resources>

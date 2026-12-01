@@ -43,7 +43,7 @@ actual fun uninstallApp(
                         if (guid != null) {
                             DesktopLog.debug("Uninstall", "Uninstall MSI per-machine untuk GUID: $guid")
                             // Selalu pasang REBOOT=ReallySuppress dan /norestart agar restart perangkat TIDAK PERNAH terjadi!
-                            val psSilent = "Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', '$guid', '/qn', '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru"
+                            val psSilent = "\$ErrorActionPreference='Stop'; \$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', '$guid', '/qn', '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru; exit \$p.ExitCode"
                             var exitCode = runPowershell(psSilent)
                             DesktopLog.debug("Uninstall", "Hasil MSI silent elevated exit code: $exitCode")
 
@@ -53,7 +53,7 @@ actual fun uninstallApp(
                                 message = "$displayName berhasil dihapus"
                             } else {
                                 // Fallback: antarmuka wizard MSI dengan elevasi, tetap menyupresi reboot
-                                val psGui = "Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', '$guid', '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru"
+                                val psGui = "\$ErrorActionPreference='Stop'; \$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', '$guid', '/norestart', 'REBOOT=ReallySuppress') -Verb RunAs -Wait -PassThru; exit \$p.ExitCode"
                                 exitCode = runPowershell(psGui)
                                 ok = (exitCode == 0 || exitCode == 3010 || exitCode == 1605)
                                 message = if (ok) "$displayName berhasil dihapus" else "Penghapusan $displayName selesai (kode: $exitCode)"
@@ -64,7 +64,8 @@ actual fun uninstallApp(
                             } else {
                                 rawCmd
                             }
-                            val exit = runPowershell("Start-Process cmd.exe -ArgumentList @('/c', '$cmd') -Verb RunAs -Wait -PassThru")
+                            val escapedCmd = cmd.replace("'", "''")
+                            val exit = runPowershell("\$ErrorActionPreference='Stop'; \$p = Start-Process cmd.exe -ArgumentList @('/c', '$escapedCmd') -Verb RunAs -Wait -PassThru; exit \$p.ExitCode")
                             ok = exit == 0 || exit == 3010
                             message = if (ok) "$displayName berhasil dihapus" else "Proses penghapusan $displayName gagal"
                         }
@@ -73,21 +74,31 @@ actual fun uninstallApp(
                         val targetCmd = quietCmd ?: rawCmd
                         DesktopLog.debug("Uninstall", "Menjalankan uninstaller EXE: $targetCmd")
 
-                        val finalArgs = if (targetCmd.contains("unins", ignoreCase = true) &&
-                            !targetCmd.contains("/silent", ignoreCase = true) &&
-                            !targetCmd.contains("/verysilent", ignoreCase = true)
+                        val (exePath, rawArgs) = splitExeAndArgs(targetCmd)
+                        val isInnoUnins = exePath.contains("unins", ignoreCase = true)
+                        val finalArgs = if (isInnoUnins &&
+                            !rawArgs.contains("/silent", ignoreCase = true) &&
+                            !rawArgs.contains("/verysilent", ignoreCase = true)
                         ) {
-                            "$targetCmd /VERYSILENT /NORESTART /SUPPRESSMSGBOXES"
+                            listOf(rawArgs, "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES")
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ")
                         } else {
-                            targetCmd
+                            rawArgs
                         }
 
                         val needsElevation = (info.installLocation?.contains("Program Files", ignoreCase = true) == true) ||
                             (info.executable?.contains("Program Files", ignoreCase = true) == true) ||
-                            targetCmd.contains("Program Files", ignoreCase = true)
+                            exePath.contains("Program Files", ignoreCase = true)
 
                         val verbClause = if (needsElevation) "-Verb RunAs" else ""
-                        val psCmd = "Start-Process cmd.exe -ArgumentList @('/c', '$finalArgs') $verbClause -Wait -PassThru"
+                        val escapedExe = exePath.replace("'", "''")
+                        val argsClause = if (finalArgs.isNotBlank()) {
+                            "-ArgumentList '${finalArgs.replace("'", "''")}'"
+                        } else {
+                            ""
+                        }
+                        val psCmd = "\$ErrorActionPreference='Stop'; \$p = Start-Process -FilePath '$escapedExe' $argsClause $verbClause -Wait -PassThru; exit \$p.ExitCode"
                         val exitCode = runPowershell(psCmd)
                         DesktopLog.debug("Uninstall", "Hasil uninstaller EXE exit code: $exitCode")
 
@@ -159,6 +170,28 @@ actual fun uninstallApp(
         DesktopLog.debug("Uninstall", "Hasil '$displayName': ok=$ok, $message")
         EventQueue.invokeLater { onResult(ok, message) }
     }.start()
+}
+
+/**
+ * Memisahkan path executable (termasuk path berspasi dengan/tanpa tanda kutip) dari argumennya.
+ */
+private fun splitExeAndArgs(rawCommand: String): Pair<String, String> {
+    val trimmed = rawCommand.trim()
+    if (trimmed.startsWith("\"")) {
+        val endQuote = trimmed.indexOf('"', startIndex = 1)
+        if (endQuote > 1) {
+            val exe = trimmed.substring(1, endQuote).trim()
+            val args = trimmed.substring(endQuote + 1).trim()
+            return exe to args
+        }
+    }
+    val exeMatch = Regex("(?i)^(.*?\\.exe)(?:\\s+(.*))?$").find(trimmed)
+    if (exeMatch != null) {
+        val exe = exeMatch.groupValues[1].trim().removeSurrounding("\"")
+        val args = exeMatch.groupValues[2].trim()
+        return exe to args
+    }
+    return trimmed.removeSurrounding("\"") to ""
 }
 
 private fun runPowershell(command: String): Int = try {

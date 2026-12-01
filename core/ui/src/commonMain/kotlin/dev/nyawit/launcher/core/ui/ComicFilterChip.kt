@@ -89,7 +89,10 @@ fun ComicFilterChip(
         else -> c.ComicInk
     }
 
-    Box(modifier = modifier.padding(bottom = shadowBase, end = shadowBase)) {
+    Box(
+        modifier = modifier.padding(bottom = shadowBase, end = shadowBase),
+        propagateMinConstraints = true,
+    ) {
         // Shadow
         Box(
             modifier = Modifier

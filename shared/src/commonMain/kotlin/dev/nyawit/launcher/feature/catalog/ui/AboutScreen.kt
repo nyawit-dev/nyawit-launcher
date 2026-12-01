@@ -37,12 +37,31 @@ import dev.nyawit.launcher.core.ui.ComicButtonVariant
 import dev.nyawit.launcher.core.ui.ComicDivider
 import dev.nyawit.launcher.core.ui.ComicHalftonePattern
 import dev.nyawit.launcher.core.ui.ComicPanel
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.ScreenKind
 import dev.nyawit.launcher.core.ui.SettingsIcon
 import dev.nyawit.launcher.core.ui.rememberDeviceProfile
 import dev.nyawit.launcher.core.ui.tvFocusHighlight
 import dev.nyawit.launcher.theme.LocalNyawitColors
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.about_desc
+import nyawit_launcher.shared.generated.resources.about_label_framework
+import nyawit_launcher.shared.generated.resources.about_label_identifier
+import nyawit_launcher.shared.generated.resources.about_label_license
+import nyawit_launcher.shared.generated.resources.about_label_owner
+import nyawit_launcher.shared.generated.resources.about_label_platforms
+import nyawit_launcher.shared.generated.resources.about_label_version
+import nyawit_launcher.shared.generated.resources.about_link_catalog
+import nyawit_launcher.shared.generated.resources.about_link_org
+import nyawit_launcher.shared.generated.resources.about_link_repo
+import nyawit_launcher.shared.generated.resources.about_security_footer
+import nyawit_launcher.shared.generated.resources.about_title
+import nyawit_launcher.shared.generated.resources.about_val_framework
+import nyawit_launcher.shared.generated.resources.about_val_license
+import nyawit_launcher.shared.generated.resources.about_val_platforms
+import nyawit_launcher.shared.generated.resources.settings_btn_open
+import nyawit_launcher.shared.generated.resources.settings_subtitle
+import nyawit_launcher.shared.generated.resources.settings_title
+import org.jetbrains.compose.resources.stringResource
 import dev.nyawit.launcher.theme.NyawitType
 
 @Composable
@@ -170,7 +189,7 @@ fun AboutScreen(
                     Spacer(Modifier.height(18.dp))
 
                     Text(
-                        NyawitStrings.ABOUT_DESC,
+                        stringResource(Res.string.about_desc),
                         style = NyawitType.Body,
                         color = c.Muted,
                     )
@@ -205,13 +224,13 @@ fun AboutScreen(
                             Spacer(Modifier.width(14.dp))
                             Column {
                                 Text(
-                                    text = NyawitStrings.SETTINGS_TITLE.uppercase(),
+                                    text = stringResource(Res.string.settings_title).uppercase(),
                                     style = NyawitType.Subtitle,
                                     color = c.Text,
                                     fontWeight = FontWeight.Black,
                                 )
                                 Text(
-                                    text = NyawitStrings.SETTINGS_SUBTITLE,
+                                    text = stringResource(Res.string.settings_subtitle),
                                     style = NyawitType.Caption,
                                     color = c.Muted,
                                 )
@@ -219,7 +238,7 @@ fun AboutScreen(
                         }
 
                         ComicButton(
-                            text = NyawitStrings.SETTINGS_BTN_OPEN,
+                            text = stringResource(Res.string.settings_btn_open),
                             onClick = onOpenSettings,
                             variant = ComicButtonVariant.PRIMARY,
                             shadowOffset = 2.dp,
@@ -230,7 +249,7 @@ fun AboutScreen(
 
             Spacer(Modifier.height(20.dp))
             ComicBadge(
-                text = "SPESIFIKASI ARSIP // ${NyawitStrings.ABOUT_TITLE.uppercase()}",
+                text = "SPESIFIKASI ARSIP // ${stringResource(Res.string.about_title).uppercase()}",
                 containerColor = c.PrimaryMuted,
                 contentColor = c.Primary,
             )
@@ -244,17 +263,17 @@ fun AboutScreen(
                 backgroundColor = c.Surface,
             ) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-                    MetaRow(NyawitStrings.ABOUT_LABEL_VERSION, "v$version (${BuildConfig.VERSION_CODE})")
+                    MetaRow(stringResource(Res.string.about_label_version), "v$version (${BuildConfig.VERSION_CODE})")
                     MetaDivider()
-                    MetaRow(NyawitStrings.ABOUT_LABEL_PLATFORMS, NyawitStrings.ABOUT_VAL_PLATFORMS)
+                    MetaRow(stringResource(Res.string.about_label_platforms), stringResource(Res.string.about_val_platforms))
                     MetaDivider()
-                    MetaRow(NyawitStrings.ABOUT_LABEL_IDENTIFIER, BuildConfig.APP_ID)
+                    MetaRow(stringResource(Res.string.about_label_identifier), BuildConfig.APP_ID)
                     MetaDivider()
-                    MetaRow(NyawitStrings.ABOUT_LABEL_OWNER, BuildConfig.GITHUB_OWNER)
+                    MetaRow(stringResource(Res.string.about_label_owner), BuildConfig.GITHUB_OWNER)
                     MetaDivider()
-                    MetaRow(NyawitStrings.ABOUT_LABEL_LICENSE, NyawitStrings.ABOUT_VAL_LICENSE)
+                    MetaRow(stringResource(Res.string.about_label_license), stringResource(Res.string.about_val_license))
                     MetaDivider()
-                    MetaRow(NyawitStrings.ABOUT_LABEL_FRAMEWORK, NyawitStrings.ABOUT_VAL_FRAMEWORK)
+                    MetaRow(stringResource(Res.string.about_label_framework), stringResource(Res.string.about_val_framework))
                 }
             }
 
@@ -272,15 +291,15 @@ fun AboutScreen(
 
             if (isNarrow) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_REPO, repoUrl, Modifier.fillMaxWidth(), platformContext)
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_CATALOG, catalogUrl, Modifier.fillMaxWidth(), platformContext)
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_ORG, orgUrl, Modifier.fillMaxWidth(), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_repo), repoUrl, Modifier.fillMaxWidth(), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_catalog), catalogUrl, Modifier.fillMaxWidth(), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_org), orgUrl, Modifier.fillMaxWidth(), platformContext)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_REPO, repoUrl, Modifier.weight(1f), platformContext)
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_CATALOG, catalogUrl, Modifier.weight(1f), platformContext)
-                    ExternalLinkCard(NyawitStrings.ABOUT_LINK_ORG, orgUrl, Modifier.weight(1f), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_repo), repoUrl, Modifier.weight(1f), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_catalog), catalogUrl, Modifier.weight(1f), platformContext)
+                    ExternalLinkCard(stringResource(Res.string.about_link_org), orgUrl, Modifier.weight(1f), platformContext)
                 }
             }
 
@@ -294,7 +313,7 @@ fun AboutScreen(
                 backgroundColor = c.SurfaceRaised,
             ) {
                 Text(
-                    NyawitStrings.ABOUT_SECURITY_FOOTER,
+                    stringResource(Res.string.about_security_footer),
                     style = NyawitType.Caption,
                     color = c.Muted,
                     modifier = Modifier.padding(14.dp),

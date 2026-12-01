@@ -75,7 +75,6 @@ import dev.nyawit.launcher.core.ui.ComicSpeechBubble
 import dev.nyawit.launcher.core.ui.ComicSpeedLines
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
 import dev.nyawit.launcher.core.ui.MenuIcon
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.ScreenKind
 import dev.nyawit.launcher.core.ui.SearchIcon
 import dev.nyawit.launcher.core.ui.rememberDeviceProfile
@@ -84,9 +83,17 @@ import dev.nyawit.launcher.feature.catalog.data.CatalogApp
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
 import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.brand_name
+import nyawit_launcher.shared.generated.resources.brand_subtitle
+import nyawit_launcher.shared.generated.resources.btn_cancel
+import nyawit_launcher.shared.generated.resources.category_all
+import nyawit_launcher.shared.generated.resources.empty_apps_desc
+import nyawit_launcher.shared.generated.resources.empty_apps_title
 import nyawit_launcher.shared.generated.resources.empty_state
 import nyawit_launcher.shared.generated.resources.nyawit_launcher
+import nyawit_launcher.shared.generated.resources.search_placeholder
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Tanda merek dengan ikon resmi Nyawit berpadu gaya neo-pop comic ink. */
 @Composable
@@ -116,7 +123,7 @@ fun BrandMark(size: Int = 46) {
         ) {
             Image(
                 painter = painterResource(Res.drawable.nyawit_launcher),
-                contentDescription = NyawitStrings.BRAND_NAME,
+                contentDescription = stringResource(Res.string.brand_name),
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(cornerRadius)),
@@ -131,6 +138,7 @@ fun CatalogSearchBar(query: String, onQuery: (String) -> Unit, focusRequester: F
     ComicSearchBar(
         query = query,
         onQueryChange = onQuery,
+        placeholder = stringResource(Res.string.search_placeholder),
         focusRequester = focusRequester,
         modifier = Modifier
             .fillMaxWidth()
@@ -243,7 +251,7 @@ fun CategoryFilterChips(
             val cat = categories[index]
             val isSelected = cat == selectedCategory
             val count = counts[cat]
-            val label = if (cat == "__ALL__") NyawitStrings.CATEGORY_ALL else cat
+            val label = if (cat == "__ALL__") stringResource(Res.string.category_all) else cat
             ComicFilterChip(
                 text = label,
                 selected = isSelected,
@@ -269,7 +277,7 @@ fun NoticeBanner(
     ComicNotice(
         text = text,
         isError = isError,
-        actionLabel = if (busy && progress != null) NyawitStrings.BTN_CANCEL else actionLabel,
+        actionLabel = if (busy && progress != null) stringResource(Res.string.btn_cancel) else actionLabel,
         onAction = if (busy && progress != null) onCancel else onAction,
         onDismiss = if (!busy && actionLabel != null) onDismiss else null,
         progress = if (busy) progress else null,
@@ -363,14 +371,14 @@ fun EmptyState() {
             borderColor = if (c.isDark) c.Primary else Color(0xFF0F172A),
         ) {
             Text(
-                "\"${NyawitStrings.EMPTY_APPS_TITLE.uppercase()}!\"",
+                "\"${stringResource(Res.string.empty_apps_title).uppercase()}!\"",
                 style = NyawitType.Subtitle,
                 fontWeight = FontWeight.Black,
                 color = c.Text,
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(NyawitStrings.EMPTY_APPS_DESC, style = NyawitType.Caption, color = c.Muted)
+        Text(stringResource(Res.string.empty_apps_desc), style = NyawitType.Caption, color = c.Muted)
     }
 }
 
@@ -880,7 +888,7 @@ fun MobileHeader(
         Spacer(Modifier.width(responsiveScale.dp(10)))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(NyawitStrings.BRAND_NAME, style = NyawitType.Wordmark, color = c.Text)
+                Text(stringResource(Res.string.brand_name), style = NyawitType.Wordmark, color = c.Text)
                 ComicBadge(
                     text = "EDISI PONSEL",
                     containerColor = c.Primary,
@@ -888,7 +896,7 @@ fun MobileHeader(
                 )
             }
             Text(
-                "${NyawitStrings.BRAND_SUBTITLE.uppercase()} • v$version",
+                "${stringResource(Res.string.brand_subtitle).uppercase()} • v$version",
                 style = NyawitType.Overline,
                 color = c.Muted,
                 fontWeight = FontWeight.Bold,

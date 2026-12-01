@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,16 +47,31 @@ import dev.nyawit.launcher.core.ui.ComicBadge
 import dev.nyawit.launcher.core.ui.ComicButton
 import dev.nyawit.launcher.core.ui.ComicButtonVariant
 import dev.nyawit.launcher.core.ui.ComicDivider
+import dev.nyawit.launcher.core.ui.ComicFilterChip
 import dev.nyawit.launcher.core.ui.ComicIconButton
 import dev.nyawit.launcher.core.ui.ComicPanel
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
-import dev.nyawit.launcher.core.ui.NyawitStrings
+import dev.nyawit.launcher.feature.catalog.data.AppVersionOption
 import dev.nyawit.launcher.feature.catalog.data.CatalogApp
 import dev.nyawit.launcher.feature.catalog.data.GitHubCatalog
 import dev.nyawit.launcher.feature.catalog.data.ReleaseDetails
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.btn_close
+import nyawit_launcher.shared.generated.resources.chip_available
+import nyawit_launcher.shared.generated.resources.chip_installed
+import nyawit_launcher.shared.generated.resources.chip_unknown
+import nyawit_launcher.shared.generated.resources.chip_update_available
+import nyawit_launcher.shared.generated.resources.detail_category
+import nyawit_launcher.shared.generated.resources.detail_developer
+import nyawit_launcher.shared.generated.resources.detail_package_id
+import nyawit_launcher.shared.generated.resources.detail_platform
+import nyawit_launcher.shared.generated.resources.detail_status
+import nyawit_launcher.shared.generated.resources.detail_verification_notice
+import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppDetailDialog(
     app: CatalogApp,
@@ -63,6 +80,8 @@ fun AppDetailDialog(
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
     onInstall: () -> Unit,
+    onInstallVersion: ((AppVersionOption) -> Unit)? = null,
+    onRemoveCustomApp: (() -> Unit)? = null,
     onUpdate: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
@@ -73,11 +92,16 @@ fun AppDetailDialog(
 
     var releaseInfo by remember { mutableStateOf<ReleaseDetails?>(null) }
     var loadingChangelog by remember { mutableStateOf(false) }
+    var availableVersions by remember { mutableStateOf<List<AppVersionOption>>(emptyList()) }
+    var selectedVersion by remember { mutableStateOf<AppVersionOption?>(null) }
 
     LaunchedEffect(app.fullName) {
         if (catalog != null) {
             loadingChangelog = true
-            releaseInfo = catalog.latestReleaseInfo(app.fullName)
+            val versions = catalog.listVersions(app)
+            availableVersions = versions
+            selectedVersion = versions.firstOrNull()
+            releaseInfo = catalog.latestReleaseInfo(app)
             loadingChangelog = false
         }
     }
@@ -183,19 +207,19 @@ fun AppDetailDialog(
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                SpecItem(NyawitStrings.DETAIL_DEVELOPER, app.fullName.substringBefore('/'), c)
-                                SpecItem(NyawitStrings.DETAIL_CATEGORY, app.category.uppercase(), c, c.Primary)
+                                SpecItem(stringResource(Res.string.detail_developer), app.fullName.substringBefore('/'), c)
+                                SpecItem(stringResource(Res.string.detail_category), app.category.uppercase(), c, c.Primary)
                             }
                             ComicDivider(dashed = true)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                SpecItem(NyawitStrings.DETAIL_PLATFORM, app.platforms.joinToString(", ") { it.label() }, c)
+                                SpecItem(stringResource(Res.string.detail_platform), app.platforms.joinToString(", ") { it.label() }, c)
                                 SpecItem(
-                                    NyawitStrings.DETAIL_STATUS,
+                                    stringResource(Res.string.detail_status),
                                     when (status) {
-                                        AppStatus.NOT_INSTALLED -> NyawitStrings.CHIP_AVAILABLE
-                                        AppStatus.INSTALLED -> NyawitStrings.CHIP_INSTALLED
-                                        AppStatus.UPDATE_AVAILABLE -> NyawitStrings.CHIP_UPDATE_AVAILABLE
-                                        AppStatus.UNKNOWN -> NyawitStrings.CHIP_UNKNOWN
+                                        AppStatus.NOT_INSTALLED -> stringResource(Res.string.chip_available)
+                                        AppStatus.INSTALLED -> stringResource(Res.string.chip_installed)
+                                        AppStatus.UPDATE_AVAILABLE -> stringResource(Res.string.chip_update_available)
+                                        AppStatus.UNKNOWN -> stringResource(Res.string.chip_unknown)
                                     },
                                     c,
                                     valueColor = when (status) {
@@ -206,11 +230,11 @@ fun AppDetailDialog(
                                 )
                             }
                             ComicDivider(dashed = true)
-                            SpecItem(NyawitStrings.DETAIL_PACKAGE_ID, app.packageName, c)
+                            SpecItem(stringResource(Res.string.detail_package_id), app.packageName, c)
                         }
                     }
 
-                    // Changelog Section
+                    // Version Selector Section (Manajemen Versi)
                     Spacer(Modifier.height(16.dp))
                     ComicPanel(
                         modifier = Modifier.fillMaxWidth(),
@@ -225,14 +249,14 @@ fun AppDetailDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "CATATAN RILIS // WHAT'S NEW",
+                                    text = "MANAJEMEN VERSI // PILIH VERSI",
                                     style = NyawitType.Overline,
                                     fontWeight = FontWeight.Black,
                                     color = c.Primary,
                                 )
-                                if (releaseInfo?.tag != null) {
+                                if (availableVersions.isNotEmpty()) {
                                     ComicBadge(
-                                        text = releaseInfo?.tag.orEmpty(),
+                                        text = "${availableVersions.size} RILIS",
                                         containerColor = c.Surface,
                                         contentColor = c.Text,
                                     )
@@ -248,10 +272,90 @@ fun AppDetailDialog(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = c.Primary)
-                                        Text("Memuat catatan rilis dari GitHub...", style = NyawitType.Caption, color = c.Muted)
+                                        Text("Memuat daftar versi tersedia...", style = NyawitType.Caption, color = c.Muted)
                                     }
                                 }
-                                releaseInfo != null && releaseInfo!!.changelog.isNotBlank() -> {
+                                availableVersions.isEmpty() -> {
+                                    Text(
+                                        text = "Tidak ada installer yang cocok untuk platform ini.",
+                                        style = NyawitType.Caption,
+                                        color = c.Muted,
+                                    )
+                                }
+                                else -> {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        availableVersions.forEach { option ->
+                                            val isSelected = selectedVersion?.version == option.version &&
+                                                selectedVersion?.downloadUrl == option.downloadUrl
+                                            val label = if (option.isLatest) "${option.version} ★" else option.version
+                                            ComicFilterChip(
+                                                text = label,
+                                                selected = isSelected,
+                                                onClick = { selectedVersion = option },
+                                            )
+                                        }
+                                    }
+                                    selectedVersion?.let { sel ->
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            text = "Berkas: ${sel.fileName}",
+                                            style = NyawitType.Caption,
+                                            color = c.Muted,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Changelog Section
+                    Spacer(Modifier.height(14.dp))
+                    ComicPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        backgroundColor = c.SurfaceRaised,
+                        borderWidth = 1.5.dp,
+                        shadowOffset = 2.dp,
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            val activeTag = selectedVersion?.version ?: releaseInfo?.tag
+                            val activeChangelog = selectedVersion?.changelog?.takeIf { it.isNotBlank() }
+                                ?: releaseInfo?.changelog.orEmpty()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "CATATAN RILIS // WHAT'S NEW",
+                                    style = NyawitType.Overline,
+                                    fontWeight = FontWeight.Black,
+                                    color = c.Primary,
+                                )
+                                if (activeTag != null) {
+                                    ComicBadge(
+                                        text = activeTag,
+                                        containerColor = c.Surface,
+                                        contentColor = c.Text,
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            when {
+                                loadingChangelog -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = c.Primary)
+                                        Text("Memuat catatan rilis...", style = NyawitType.Caption, color = c.Muted)
+                                    }
+                                }
+                                activeChangelog.isNotBlank() -> {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -259,7 +363,7 @@ fun AppDetailDialog(
                                             .verticalScroll(rememberScrollState()),
                                     ) {
                                         Text(
-                                            text = releaseInfo!!.changelog,
+                                            text = activeChangelog,
                                             style = NyawitType.Caption,
                                             color = c.Text,
                                             lineHeight = 18.sp,
@@ -279,7 +383,7 @@ fun AppDetailDialog(
 
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        NyawitStrings.DETAIL_VERIFICATION_NOTICE,
+                        stringResource(Res.string.detail_verification_notice),
                         style = NyawitType.Caption,
                         color = c.Faint,
                     )
@@ -292,8 +396,28 @@ fun AppDetailDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        when (status) {
-                            AppStatus.INSTALLED -> ComicButton(
+                        val chosen = selectedVersion
+                        val installChosenOrDefault = {
+                            if (chosen != null && onInstallVersion != null) {
+                                onInstallVersion(chosen)
+                            } else {
+                                onInstall()
+                            }
+                            onDismiss()
+                        }
+
+                        when {
+                            status == AppStatus.INSTALLED && chosen != null && !chosen.isLatest && onInstallVersion != null -> {
+                                ComicButton(
+                                    text = "PASANG ${chosen.version.uppercase()}",
+                                    onClick = { onInstallVersion(chosen); onDismiss() },
+                                    variant = ComicButtonVariant.WARNING,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
+                                )
+                            }
+
+                            status == AppStatus.INSTALLED -> ComicButton(
                                 text = "JALANKAN!",
                                 onClick = { onOpen(); onDismiss() },
                                 variant = ComicButtonVariant.PRIMARY,
@@ -301,9 +425,12 @@ fun AppDetailDialog(
                                 textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
                             )
 
-                            AppStatus.UPDATE_AVAILABLE -> ComicButton(
-                                text = "PERBARUI!",
-                                onClick = { onUpdate(); onDismiss() },
+                            status == AppStatus.UPDATE_AVAILABLE -> ComicButton(
+                                text = if (chosen != null && !chosen.isLatest) "PASANG ${chosen.version.uppercase()}" else "PERBARUI!",
+                                onClick = {
+                                    if (chosen != null && onInstallVersion != null) onInstallVersion(chosen) else onUpdate()
+                                    onDismiss()
+                                },
                                 variant = ComicButtonVariant.WARNING,
                                 burstBadge = "UP!",
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -311,8 +438,8 @@ fun AppDetailDialog(
                             )
 
                             else -> ComicButton(
-                                text = "PASANG SEKARANG!",
-                                onClick = { onInstall(); onDismiss() },
+                                text = if (chosen != null) "PASANG ${chosen.version.uppercase()}" else "PASANG SEKARANG!",
+                                onClick = installChosenOrDefault,
                                 variant = ComicButtonVariant.PRIMARY,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
@@ -325,6 +452,16 @@ fun AppDetailDialog(
                                 onClick = { onUninstall(); onDismiss() },
                                 variant = ComicButtonVariant.DANGER,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
+                            )
+                        }
+
+                        if (app.isUserCustom && onRemoveCustomApp != null) {
+                            ComicButton(
+                                text = "HAPUS KATALOG",
+                                onClick = { onRemoveCustomApp(); onDismiss() },
+                                variant = ComicButtonVariant.DANGER,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
                             )
                         }
@@ -346,7 +483,7 @@ fun AppDetailDialog(
                         Spacer(Modifier.weight(1f))
 
                         ComicButton(
-                            text = NyawitStrings.BTN_CLOSE,
+                            text = stringResource(Res.string.btn_close),
                             onClick = onDismiss,
                             variant = ComicButtonVariant.SECONDARY,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),

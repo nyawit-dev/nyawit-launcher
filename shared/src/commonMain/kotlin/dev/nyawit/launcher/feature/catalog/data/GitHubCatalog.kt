@@ -2,8 +2,12 @@ package dev.nyawit.launcher.feature.catalog.data
 
 import dev.nyawit.launcher.BuildConfig
 import dev.nyawit.launcher.core.platform.AppPlatform
+import dev.nyawit.launcher.core.platform.CustomAppData
+import dev.nyawit.launcher.core.platform.platformKey
 import dev.nyawit.launcher.core.platform.readCatalogCache
 import dev.nyawit.launcher.core.platform.writeCatalogCache
+import dev.nyawit.launcher.feature.update.data.ReleaseAsset
+import dev.nyawit.launcher.feature.update.data.UpdateRepository
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -30,14 +34,28 @@ data class OwnerInfo(
     val web: String? = null,
 )
 
+/** Entri versi untuk aplikasi eksternal (non-GitHub) atau daftar versi di catalog.json / releasesUrl. */
+@Serializable
+data class CatalogVersionEntry(
+    val version: String = "",
+    val tag: String = "",
+    val title: String = "",
+    val url: String? = null,
+    val downloadUrl: String? = null,
+    val fileName: String? = null,
+    val changelog: String = "",
+    val publishedAt: String = "",
+    val assets: List<GithubAsset> = emptyList(),
+)
+
 /**
  * Satu entri katalog. Bisa berupa grup (`owner` + `repo`) maupun entri tunggal
  * (`type` + `name`) seperti format lama.
  *
- * type: user | org | repo | app
+ * type: user | org | repo | app | url
  * - user/org: ambil semua repo publik dari akun/organisasi.
  * - repo: ambil satu repo GitHub.
- * - app: entri manual, tidak perlu repo terdeteksi otomatis.
+ * - app / url: entri manual (GitHub atau URL eksternal langsung / releasesUrl / versions).
  */
 @Serializable
 data class CatalogSource(
@@ -45,8 +63,16 @@ data class CatalogSource(
     val name: String? = null,
     val owner: OwnerInfo? = null,
     val repo: List<CatalogSource> = emptyList(),
-    /** URL repo; mengganti URL GitHub yang dibuat dari `name`. */
+    /** URL repo atau situs resmi aplikasi; mengganti URL GitHub yang dibuat dari `name`. */
     val url: String? = null,
+    /** URL unduhan langsung installer (.apk/.msi/.exe/.dmg/.deb) untuk aplikasi non-GitHub. */
+    val downloadUrl: String? = null,
+    /** Versi aplikasi untuk entri `downloadUrl` tunggal. */
+    val version: String? = null,
+    /** URL JSON eksternal yang mengembalikan daftar versi/rilis aplikasi. */
+    val releasesUrl: String? = null,
+    /** Daftar versi statis untuk aplikasi non-GitHub langsung di catalog.json. */
+    val versions: List<CatalogVersionEntry> = emptyList(),
     val label: String? = null,
     val description: String? = null,
     val category: String? = null,
@@ -71,6 +97,10 @@ private data class ResolvedSource(
     val ownerName: String?,
     val ownerWeb: String?,
     val url: String?,
+    val downloadUrl: String?,
+    val version: String?,
+    val releasesUrl: String?,
+    val versions: List<CatalogVersionEntry>,
     val label: String?,
     val description: String?,
     val category: String?,
@@ -82,6 +112,8 @@ private data class ResolvedSource(
 ) {
     val hasDetail: Boolean
         get() = type.equals("app", ignoreCase = true) ||
+            type.equals("url", ignoreCase = true) ||
+            downloadUrl != null || releasesUrl != null || versions.isNotEmpty() ||
             label != null || description != null || category != null ||
             platforms != null || packageName != null || accent != null || pinned
 }
@@ -106,6 +138,10 @@ private fun resolveSources(entries: List<CatalogSource>): List<ResolvedSource> {
                     ownerName = groupOwner,
                     ownerWeb = groupWeb,
                     url = repo.url,
+                    downloadUrl = repo.downloadUrl,
+                    version = repo.version,
+                    releasesUrl = repo.releasesUrl,
+                    versions = repo.versions,
                     label = repo.label,
                     description = repo.description,
                     category = repo.category,
@@ -123,6 +159,10 @@ private fun resolveSources(entries: List<CatalogSource>): List<ResolvedSource> {
                 ownerName = entry.owner?.name?.takeIf { it.isNotBlank() },
                 ownerWeb = entry.owner?.web,
                 url = entry.url,
+                downloadUrl = entry.downloadUrl,
+                version = entry.version,
+                releasesUrl = entry.releasesUrl,
+                versions = entry.versions,
                 label = entry.label,
                 description = entry.description,
                 category = entry.category,
@@ -184,6 +224,16 @@ data class ReleaseDetails(
     val publishedAt: String = "",
 )
 
+data class AppVersionOption(
+    val version: String,
+    val title: String,
+    val changelog: String = "",
+    val publishedAt: String = "",
+    val downloadUrl: String,
+    val fileName: String,
+    val isLatest: Boolean = false,
+)
+
 data class CatalogApp(
     val fullName: String,
     val name: String,
@@ -196,7 +246,80 @@ data class CatalogApp(
     val accent: Int,
     val pinned: Boolean = false,
     val ownerWeb: String? = null,
+    val directDownloadUrl: String? = null,
+    val directVersion: String? = null,
+    val releasesUrl: String? = null,
+    val versions: List<CatalogVersionEntry> = emptyList(),
+    val isExternalSource: Boolean = false,
+    val isUserCustom: Boolean = false,
+    val customAppId: String? = null,
 )
+
+fun inferFileNameFromUrl(url: String, fallbackAppName: String, version: String): String {
+    val cleanPath = url.substringBefore('?').substringBefore('#')
+    val lastSegment = cleanPath.substringAfterLast('/', "")
+    if (lastSegment.isNotBlank() && '.' in lastSegment) {
+        return lastSegment
+    }
+    val safeName = fallbackAppName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "app" }
+    val ext = when (platformKey()) {
+        "windows" -> "exe"
+        "mac" -> "dmg"
+        "linux" -> "deb"
+        else -> "apk"
+    }
+    val cleanVer = version.removePrefix("v").ifBlank { "1.0.0" }
+    return "$safeName-$cleanVer.$ext"
+}
+
+/** Mengubah entri aplikasi kustom milik pengguna menjadi [CatalogApp]. */
+fun customAppToCatalogApp(custom: CustomAppData): CatalogApp {
+    val trimmedUrl = custom.downloadUrl.trim()
+    val githubSlug = extractGithubRepoSlug(trimmedUrl)
+    val isExternal = githubSlug == null
+    val fullName = githubSlug ?: "custom/${custom.id}"
+    val pkg = custom.packageName.trim().ifBlank {
+        "dev.nyawit.custom." + custom.name.lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "app" }
+    }
+    val parsedPlatforms = custom.platforms.mapNotNull {
+        when (it.trim().lowercase()) {
+            "android" -> AppPlatform.ANDROID
+            "tv" -> AppPlatform.TV
+            "desktop" -> AppPlatform.DESKTOP
+            else -> null
+        }
+    }.ifEmpty { listOf(AppPlatform.ANDROID, AppPlatform.DESKTOP) }
+
+    val repoUrl = if (githubSlug != null) "https://github.com/$githubSlug" else trimmedUrl
+    return CatalogApp(
+        fullName = fullName,
+        name = custom.name.trim(),
+        description = custom.description.trim().ifBlank {
+            if (isExternal) "Aplikasi eksternal (${trimmedUrl.substringAfter("://").substringBefore('/')})"
+            else "Repositori GitHub ($githubSlug)"
+        },
+        repoUrl = repoUrl,
+        releaseUrl = if (githubSlug != null) "$repoUrl/releases" else trimmedUrl,
+        category = custom.category.trim().ifBlank { "Aplikasi" },
+        packageName = pkg,
+        platforms = parsedPlatforms,
+        accent = ACCENTS[kotlin.math.abs(custom.id.hashCode()) % ACCENTS.size],
+        directDownloadUrl = if (isExternal && custom.releasesUrl.isBlank()) trimmedUrl else null,
+        directVersion = custom.version.trim().ifBlank { "1.0.0" },
+        releasesUrl = custom.releasesUrl.trim().takeIf { it.isNotBlank() },
+        isExternalSource = isExternal,
+        isUserCustom = true,
+        customAppId = custom.id,
+    )
+}
+
+private fun extractGithubRepoSlug(input: String): String? {
+    val trimmed = input.trim().removeSuffix("/")
+    val slugPattern = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    if (slugPattern.matches(trimmed)) return trimmed
+    val urlPattern = Regex("^https?://(?:www\\.)?github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:/releases.*)?$", RegexOption.IGNORE_CASE)
+    return urlPattern.find(trimmed)?.groupValues?.get(1)
+}
 
 private fun parseAccent(value: String?): Int? {
     val raw = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
@@ -276,6 +399,11 @@ private fun buildApp(
     fallbackDescription: String = "Aplikasi $fullName",
     repoUrl: String = "https://github.com/$fullName",
     seed: String = fullName,
+    directDownloadUrl: String? = null,
+    directVersion: String? = null,
+    releasesUrl: String? = null,
+    versions: List<CatalogVersionEntry> = emptyList(),
+    isExternalSource: Boolean = false,
 ): CatalogApp {
     val name = label?.takeIf { it.isNotBlank() } ?: displayName(fullName)
     val desc = description?.takeIf { it.isNotBlank() } ?: fallbackDescription
@@ -284,13 +412,18 @@ private fun buildApp(
         name = name,
         description = desc,
         repoUrl = repoUrl,
-        releaseUrl = "$repoUrl/releases/latest",
+        releaseUrl = if (isExternalSource) repoUrl else "$repoUrl/releases/latest",
         category = category?.takeIf { it.isNotBlank() } ?: categoryOf(name, desc),
         packageName = packageName?.takeIf { it.isNotBlank() } ?: packageNameOf(fullName),
         platforms = parsePlatforms(platforms) ?: platformsOf(fullName, desc),
         accent = parseAccent(accent) ?: ACCENTS[kotlin.math.abs(seed.hashCode()) % ACCENTS.size],
         pinned = pinned,
         ownerWeb = ownerWeb?.takeIf { it.isNotBlank() },
+        directDownloadUrl = directDownloadUrl?.takeIf { it.isNotBlank() },
+        directVersion = directVersion?.takeIf { it.isNotBlank() },
+        releasesUrl = releasesUrl?.takeIf { it.isNotBlank() },
+        versions = versions,
+        isExternalSource = isExternalSource,
     )
 }
 
@@ -344,6 +477,7 @@ class GitHubCatalog(
         // memanggil GitHub API hanya untuk membuat daftar aplikasi.
         fun canBuildDirectly(source: ResolvedSource) =
             source.type.equals("app", ignoreCase = true) ||
+                source.type.equals("url", ignoreCase = true) ||
                 (source.type.equals("repo", ignoreCase = true) && source.hasDetail)
 
         val discovered = sources
@@ -375,6 +509,11 @@ class GitHubCatalog(
             .filter { canBuildDirectly(it) }
             .mapNotNull { source ->
                 if (source.name.lowercase() in hidden) return@mapNotNull null
+                val isExternal = source.type.equals("url", ignoreCase = true) ||
+                    source.downloadUrl != null ||
+                    source.releasesUrl != null ||
+                    source.versions.isNotEmpty() ||
+                    (source.url != null && extractGithubRepoSlug(source.url) == null)
                 buildApp(
                     fullName = source.name,
                     label = source.label,
@@ -385,7 +524,12 @@ class GitHubCatalog(
                     accent = source.accent,
                     pinned = source.pinned,
                     ownerWeb = source.ownerWeb,
-                    repoUrl = source.url ?: "https://github.com/${source.name}",
+                    repoUrl = source.url ?: source.downloadUrl ?: "https://github.com/${source.name}",
+                    directDownloadUrl = source.downloadUrl,
+                    directVersion = source.version,
+                    releasesUrl = source.releasesUrl,
+                    versions = source.versions,
+                    isExternalSource = isExternal,
                 )
             }
 
@@ -405,8 +549,121 @@ class GitHubCatalog(
 
     private val releaseTagCache = mutableMapOf<String, Pair<String?, TimeSource.Monotonic.ValueTimeMark>>()
     private val releaseInfoCache = mutableMapOf<String, Pair<ReleaseDetails?, TimeSource.Monotonic.ValueTimeMark>>()
+    private val versionsCache = mutableMapOf<String, Pair<List<AppVersionOption>, TimeSource.Monotonic.ValueTimeMark>>()
 
     fun close() { client.close() }
+
+    /**
+     * Mengambil daftar versi yang dapat dipasang oleh pengguna untuk aplikasi GitHub maupun sumber eksternal.
+     */
+    suspend fun listVersions(app: CatalogApp, forceRefresh: Boolean = false): List<AppVersionOption> {
+        val cacheKey = app.fullName
+        val cached = versionsCache[cacheKey]
+        if (!forceRefresh && cached != null && cached.second.elapsedNow() < 5.minutes) {
+            return cached.first
+        }
+
+        val options: List<AppVersionOption> = if (!app.isExternalSource) {
+            try {
+                val releases: List<GithubRelease> =
+                    client.get("https://api.github.com/repos/${app.fullName}/releases?per_page=20").body()
+                releases.mapIndexedNotNull { index, release ->
+                    val releaseAssets = release.assets.map { ReleaseAsset(it.name, it.downloadUrl) }
+                    val picked = UpdateRepository.pickBestAsset(releaseAssets) ?: return@mapIndexedNotNull null
+                    val ver = release.tag.ifBlank { release.name.orEmpty() }.ifBlank { return@mapIndexedNotNull null }
+                    AppVersionOption(
+                        version = ver,
+                        title = release.name?.takeIf { it.isNotBlank() } ?: ver,
+                        changelog = release.body.orEmpty().trim(),
+                        publishedAt = release.publishedAt.orEmpty(),
+                        downloadUrl = picked.downloadUrl,
+                        fileName = picked.name,
+                        isLatest = index == 0,
+                    )
+                }.let { list ->
+                    if (list.isNotEmpty() && list.none { it.isLatest }) {
+                        list.mapIndexed { idx, opt -> opt.copy(isLatest = idx == 0) }
+                    } else {
+                        list
+                    }
+                }
+            } catch (_: Throwable) {
+                emptyList()
+            }
+        } else {
+            val rawEntries: List<CatalogVersionEntry> = when {
+                app.versions.isNotEmpty() -> app.versions
+                !app.releasesUrl.isNullOrBlank() -> try {
+                    val body = client.get(app.releasesUrl).body<String>()
+                    runCatching { catalogJson.decodeFromString<List<CatalogVersionEntry>>(body) }.getOrNull()
+                        ?: runCatching {
+                            catalogJson.decodeFromString<List<GithubRelease>>(body).map { r ->
+                                CatalogVersionEntry(
+                                    tag = r.tag,
+                                    title = r.name.orEmpty(),
+                                    changelog = r.body.orEmpty(),
+                                    publishedAt = r.publishedAt.orEmpty(),
+                                    assets = r.assets,
+                                )
+                            }
+                        }.getOrNull().orEmpty()
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+                !app.directDownloadUrl.isNullOrBlank() -> listOf(
+                    CatalogVersionEntry(
+                        version = app.directVersion ?: "1.0.0",
+                        url = app.directDownloadUrl,
+                    ),
+                )
+                else -> emptyList()
+            }
+
+            rawEntries.mapIndexedNotNull { index, entry ->
+                val ver = entry.version.ifBlank { entry.tag }.ifBlank { "1.0.0" }
+                val pickedAsset = if (entry.assets.isNotEmpty()) {
+                    UpdateRepository.pickBestAsset(entry.assets.map { ReleaseAsset(it.name, it.downloadUrl) })
+                } else {
+                    null
+                }
+                val resolvedUrl = pickedAsset?.downloadUrl ?: entry.downloadUrl ?: entry.url ?: return@mapIndexedNotNull null
+                val resolvedFile = pickedAsset?.name ?: entry.fileName?.takeIf { it.isNotBlank() }
+                    ?: inferFileNameFromUrl(resolvedUrl, app.name, ver)
+                AppVersionOption(
+                    version = ver,
+                    title = entry.title.ifBlank { ver },
+                    changelog = entry.changelog.trim(),
+                    publishedAt = entry.publishedAt,
+                    downloadUrl = resolvedUrl,
+                    fileName = resolvedFile,
+                    isLatest = index == 0,
+                )
+            }
+        }
+
+        versionsCache[cacheKey] = options to TimeSource.Monotonic.markNow()
+        return options
+    }
+
+    suspend fun latestReleaseInfo(app: CatalogApp, forceRefresh: Boolean = false): ReleaseDetails? {
+        if (app.isExternalSource) {
+            val first = listVersions(app, forceRefresh).firstOrNull() ?: return null
+            return ReleaseDetails(
+                tag = first.version,
+                title = first.title,
+                changelog = first.changelog,
+                publishedAt = first.publishedAt,
+            )
+        }
+        return latestReleaseInfo(app.fullName, forceRefresh)
+    }
+
+    suspend fun latestReleaseTag(app: CatalogApp, forceRefresh: Boolean = false): String? {
+        if (app.isExternalSource) {
+            return listVersions(app, forceRefresh).firstOrNull()?.version
+        }
+        return latestReleaseTag(app.fullName, forceRefresh)
+    }
 
     suspend fun latestReleaseInfo(fullName: String, forceRefresh: Boolean = false): ReleaseDetails? {
         val cached = releaseInfoCache[fullName]

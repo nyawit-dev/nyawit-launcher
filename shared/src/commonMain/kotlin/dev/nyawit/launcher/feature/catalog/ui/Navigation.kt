@@ -49,12 +49,18 @@ import dev.nyawit.launcher.core.ui.ComicSoundPlayer
 import dev.nyawit.launcher.core.ui.GridIcon
 import dev.nyawit.launcher.core.ui.InfoIcon
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.SettingsIcon
 import dev.nyawit.launcher.core.ui.SyncIcon
 import dev.nyawit.launcher.core.ui.tvFocusHighlight
 import dev.nyawit.launcher.theme.LocalNyawitColors
 import dev.nyawit.launcher.theme.NyawitType
+import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.brand_name
+import nyawit_launcher.shared.generated.resources.brand_subtitle
+import nyawit_launcher.shared.generated.resources.nav_about
+import nyawit_launcher.shared.generated.resources.nav_apps
+import nyawit_launcher.shared.generated.resources.nav_settings
+import org.jetbrains.compose.resources.stringResource
 
 enum class AppPage { APPS, SETTINGS, ABOUT }
 
@@ -162,14 +168,14 @@ fun AppSidebar(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        NyawitStrings.BRAND_NAME,
+                                        stringResource(Res.string.brand_name),
                                         style = NyawitType.Wordmark,
                                         color = c.Text,
                                         maxLines = 1,
                                         softWrap = false,
                                     )
                                     Text(
-                                        NyawitStrings.BRAND_SUBTITLE.uppercase(),
+                                        stringResource(Res.string.brand_subtitle).uppercase(),
                                         style = NyawitType.Overline,
                                         color = c.Primary,
                                         fontWeight = FontWeight.Black,
@@ -212,7 +218,7 @@ fun AppSidebar(
                     ) {
                         NavItem(
                             chapter = "01",
-                            label = NyawitStrings.NAV_APPS,
+                            label = stringResource(Res.string.nav_apps),
                             subtitle = "KATALOG & MODUL",
                             selected = page == AppPage.APPS,
                             icon = { iconColor -> GridIcon(Modifier.size(18.dp), iconColor) },
@@ -220,7 +226,7 @@ fun AppSidebar(
                         )
                         NavItem(
                             chapter = "02",
-                            label = NyawitStrings.NAV_SETTINGS,
+                            label = stringResource(Res.string.nav_settings),
                             subtitle = "TEMA & PREFERENSI",
                             selected = page == AppPage.SETTINGS,
                             icon = { iconColor -> SettingsIcon(Modifier.size(18.dp), iconColor) },
@@ -228,7 +234,7 @@ fun AppSidebar(
                         )
                         NavItem(
                             chapter = "03",
-                            label = NyawitStrings.NAV_ABOUT,
+                            label = stringResource(Res.string.nav_about),
                             subtitle = "INFO & KREDIT",
                             selected = page == AppPage.ABOUT,
                             icon = { iconColor -> InfoIcon(Modifier.size(18.dp), iconColor) },

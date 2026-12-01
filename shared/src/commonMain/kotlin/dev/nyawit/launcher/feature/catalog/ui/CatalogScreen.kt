@@ -70,11 +70,12 @@ import dev.nyawit.launcher.core.ui.ComicHalftonePattern
 import dev.nyawit.launcher.core.ui.ComicSound
 import dev.nyawit.launcher.core.ui.ComicSoundPlayer
 import dev.nyawit.launcher.core.ui.LocalResponsiveScale
-import dev.nyawit.launcher.core.ui.NyawitStrings
 import dev.nyawit.launcher.core.ui.ScreenKind
 import dev.nyawit.launcher.core.ui.rememberDeviceProfile
+import dev.nyawit.launcher.feature.catalog.data.AppVersionOption
 import dev.nyawit.launcher.feature.catalog.data.CatalogApp
 import dev.nyawit.launcher.feature.catalog.data.GitHubCatalog
+import dev.nyawit.launcher.feature.catalog.data.customAppToCatalogApp
 import dev.nyawit.launcher.feature.install.InstallRequest
 import dev.nyawit.launcher.feature.install.cleanupDownloadedFiles
 import dev.nyawit.launcher.feature.install.downloadedInstallerPath
@@ -93,6 +94,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nyawit_launcher.shared.generated.resources.Res
+import nyawit_launcher.shared.generated.resources.action_continue
+import nyawit_launcher.shared.generated.resources.brand_tagline
+import nyawit_launcher.shared.generated.resources.btn_retry
+import nyawit_launcher.shared.generated.resources.error_catalog_load
+import nyawit_launcher.shared.generated.resources.nav_apps
+import nyawit_launcher.shared.generated.resources.notice_check_failed
+import nyawit_launcher.shared.generated.resources.notice_downloading_app
+import nyawit_launcher.shared.generated.resources.notice_open_failed
+import nyawit_launcher.shared.generated.resources.notice_open_failed_detail
+import nyawit_launcher.shared.generated.resources.notice_opening_installer
+import nyawit_launcher.shared.generated.resources.notice_platform_not_supported
+import nyawit_launcher.shared.generated.resources.notice_timeout
+import nyawit_launcher.shared.generated.resources.notice_up_to_date
+import nyawit_launcher.shared.generated.resources.notice_update_failed
+import nyawit_launcher.shared.generated.resources.notice_update_installed
+import nyawit_launcher.shared.generated.resources.notice_updating_launcher
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private data class Notice(
     val text: String,
@@ -148,6 +167,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
     var reloadKey by remember { mutableStateOf(0) }
     var statusKey by remember { mutableStateOf(0) }
     var detailApp by remember { mutableStateOf<CatalogApp?>(null) }
+    var showAddCustomApp by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(AppPage.APPS) }
     var query by remember { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
@@ -171,7 +191,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         if (selfBusy) {
             delay(180_000)
             selfBusy = false
-            notice = Notice(NyawitStrings.NOTICE_TIMEOUT, error = true)
+            notice = Notice(getString(Res.string.notice_timeout), error = true)
         }
     }
 
@@ -196,8 +216,9 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
     }
 
     // Handler tombol Back remote TV / Android: tidak menutup aplikasi jika sedang di halaman pengaturan/detail
-    BackHandler(enabled = detailApp != null || page != AppPage.APPS || drawerState.isOpen) {
+    BackHandler(enabled = showAddCustomApp || detailApp != null || page != AppPage.APPS || drawerState.isOpen) {
         when {
+            showAddCustomApp -> showAddCustomApp = false
             detailApp != null -> detailApp = null
             drawerState.isOpen -> scope.launch { drawerState.close() }
             page != AppPage.APPS -> page = AppPage.APPS
@@ -209,7 +230,9 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         if (selfBusy) return
         val asset = updater.pickAsset(release) ?: return
         selfBusy = true
-        notice = Notice(NyawitStrings.noticeUpdatingLauncher(release.tag))
+        scope.launch {
+            notice = Notice(getString(Res.string.notice_updating_launcher, release.tag))
+        }
         applyUpdate(
             InstallRequest(
                 url = asset.downloadUrl,
@@ -223,11 +246,13 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
             shouldCancel = { false },
         ) { ok, msg ->
             selfBusy = false
-            notice = Notice(
-                if (ok) NyawitStrings.noticeUpdateInstalled(release.tag)
-                else NyawitStrings.noticeUpdateFailed(msg),
-                error = !ok,
-            )
+            scope.launch {
+                notice = Notice(
+                    if (ok) getString(Res.string.notice_update_installed, release.tag)
+                    else getString(Res.string.notice_update_failed, msg),
+                    error = !ok,
+                )
+            }
         }
     }
 
@@ -238,7 +263,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
             try {
                 val release = withContext(Dispatchers.Default) { updater.latest() }
                 if (release == null) {
-                    notice = Notice(NyawitStrings.NOTICE_CHECK_FAILED, error = true)
+                    notice = Notice(getString(Res.string.notice_check_failed), error = true)
                     selfBusy = false
                     return@launch
                 }
@@ -248,7 +273,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                     selfBusy = false
                     autoUpdate(release)
                 } else {
-                    notice = Notice(NyawitStrings.noticeUpToDate(version))
+                    notice = Notice(getString(Res.string.notice_up_to_date, version))
                     selfBusy = false
                 }
             } catch (t: Throwable) {
@@ -264,7 +289,12 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         cancelledApps = cancelledApps - app.fullName
         busyApps = busyApps + app.fullName
         progress = progress + (app.fullName to 0f)
-        notice = Notice(if (request.filePath != null) NyawitStrings.noticeOpeningInstaller(app.name) else NyawitStrings.noticeDownloadingApp(app.name))
+        scope.launch {
+            notice = Notice(
+                if (request.filePath != null) getString(Res.string.notice_opening_installer, app.name)
+                else getString(Res.string.notice_downloading_app, app.name),
+            )
+        }
         val cachedPath = downloadedInstallerPath(request)
         // Status lama (mis. sisa penghapusan yang belum tersegarkan) tidak boleh terbawa saat unduh.
         scope.launch {
@@ -297,12 +327,14 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                     app.fullName to if (installed != null) AppStatus.INSTALLED else AppStatus.NOT_INSTALLED
                 )
             }
-            notice = Notice(
-                text = "${app.name}: $msg",
-                error = !ok,
-                actionLabel = if (!ok && cachedPath.isNotBlank()) NyawitStrings.ACTION_CONTINUE else null,
-                onAction = { startInstall(app, request.copy(filePath = cachedPath)) },
-            )
+            scope.launch {
+                notice = Notice(
+                    text = "${app.name}: $msg",
+                    error = !ok,
+                    actionLabel = if (!ok && cachedPath.isNotBlank()) getString(Res.string.action_continue) else null,
+                    onAction = { startInstall(app, request.copy(filePath = cachedPath)) },
+                )
+            }
             // Hitung ulang dari perangkat: installer sistem bisa selesai setelah callback ini.
             statusKey++
         }
@@ -316,10 +348,37 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         }
     }
 
-    /** Unduh lalu pasang aplikasi sekali ketuk. */
+    /** Memasang versi spesifik yang dipilih pengguna dari manajemen versi. */
+    fun installVersion(app: CatalogApp, option: AppVersionOption) {
+        if (app.fullName in busyApps) return
+        startInstall(
+            app,
+            InstallRequest(
+                url = option.downloadUrl,
+                fileName = option.fileName,
+                version = option.version.removePrefix("v"),
+                registryKey = app.packageName,
+                platformContext = platformContext,
+                appName = app.name,
+            ),
+        )
+    }
+
+    /** Unduh lalu pasang aplikasi sekali ketuk (versi terbaru). */
     fun install(app: CatalogApp) {
         if (app.fullName in busyApps) return
         scope.launch {
+            if (app.isExternalSource) {
+                val latestOption = withContext(Dispatchers.Default) {
+                    catalog.listVersions(app).firstOrNull()
+                }
+                if (latestOption == null) {
+                    notice = Notice(getString(Res.string.notice_platform_not_supported, app.name), error = true)
+                    return@launch
+                }
+                installVersion(app, latestOption)
+                return@launch
+            }
             val selected = withContext(Dispatchers.Default) {
                 if (currentPlatform == AppPlatform.DESKTOP) {
                     val release = updater.latestFor(app.fullName)
@@ -332,7 +391,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
             val url = selected.first
             val fileName = selected.second
             if (url == null || fileName == null) {
-                notice = Notice(NyawitStrings.noticePlatformNotSupported(app.name), error = true)
+                notice = Notice(getString(Res.string.notice_platform_not_supported, app.name), error = true)
                 return@launch
             }
             startInstall(
@@ -378,10 +437,13 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         settingsController.markUsed(app.packageName)
         if (!launchInstalledApp(app.packageName, platformContext, app.name)) {
             val detail = lastLaunchError()?.takeIf { it.isNotBlank() }
-            notice = Notice(
-                NyawitStrings.noticeOpenFailed(app.name, detail),
-                error = true,
-            )
+            scope.launch {
+                notice = Notice(
+                    if (detail != null) getString(Res.string.notice_open_failed_detail, app.name, detail)
+                    else getString(Res.string.notice_open_failed, app.name),
+                    error = true,
+                )
+            }
         }
     }
 
@@ -403,14 +465,19 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
         }
     }
 
+    val allApps = remember(apps, settingsController.customApps) {
+        val custom = settingsController.customApps.map(::customAppToCatalogApp)
+        (custom + apps).distinctBy { it.fullName.lowercase() }
+    }
+
     // Status dihitung terpisah dari katalog agar bisa disegarkan setelah pasang/hapus
     // tanpa mengunduh ulang daftar aplikasi dari GitHub.
-    LaunchedEffect(apps, statusKey) {
+    LaunchedEffect(allApps, statusKey) {
         statuses = coroutineScope {
-            apps.map { app ->
+            allApps.map { app ->
                 async(Dispatchers.Default) {
                     val installed = installedVersion(app.packageName, platformContext, app.name)
-                    val tag = if (installed == null) null else runCatching { catalog.latestReleaseTag(app.fullName) }.getOrNull()
+                    val tag = if (installed == null) null else runCatching { catalog.latestReleaseTag(app) }.getOrNull()
                     val status = when {
                         installed == null -> AppStatus.NOT_INSTALLED
                         tag == null || !isNewer(tag, installed) -> AppStatus.INSTALLED
@@ -427,7 +494,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
     val favorites = settingsController.favorites
     val favoritesSet = remember(favorites) { favorites.toSet() }
 
-    val platformMatchedApps = apps.filter { app ->
+    val platformMatchedApps = allApps.filter { app ->
         when (currentPlatform) {
             AppPlatform.DESKTOP -> AppPlatform.DESKTOP in app.platforms
             else -> AppPlatform.ANDROID in app.platforms || AppPlatform.TV in app.platforms
@@ -522,7 +589,7 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                                 size = 36.dp,
                             )
                             Text(
-                                "ISSUE #1 // " + NyawitStrings.NAV_APPS.uppercase(),
+                                "ISSUE #1 // " + stringResource(Res.string.nav_apps).uppercase(),
                                 style = NyawitType.Title,
                                 fontWeight = FontWeight.Black,
                                 color = c.Text,
@@ -537,13 +604,21 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            NyawitStrings.BRAND_TAGLINE,
+                            stringResource(Res.string.brand_tagline),
                             style = NyawitType.Caption,
                             color = c.Muted,
                         )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ComicButton(
+                            text = "+ TAMBAH",
+                            onClick = { showAddCustomApp = true },
+                            variant = ComicButtonVariant.SECONDARY,
+                            shadowOffset = 2.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
+                        )
                         ComicBadge(
                             text = "${visibleApps.size} MODUL",
                             containerColor = c.SurfaceRaised,
@@ -601,7 +676,27 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                     AppPage.APPS -> {
                         Column(Modifier.fillMaxSize()) {
                             if (profile.kind != ScreenKind.TV) {
-                                CatalogSearchBar(query, { query = it }, searchFocus)
+                                if (isCompactLayout) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Box(Modifier.weight(1f)) {
+                                            CatalogSearchBar(query, { query = it }, searchFocus)
+                                        }
+                                        ComicButton(
+                                            text = "+ TAMBAH",
+                                            onClick = { showAddCustomApp = true },
+                                            variant = ComicButtonVariant.SECONDARY,
+                                            shadowOffset = 2.dp,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            textStyle = NyawitType.Caption.copy(fontWeight = FontWeight.Black),
+                                        )
+                                    }
+                                } else {
+                                    CatalogSearchBar(query, { query = it }, searchFocus)
+                                }
                                 Spacer(Modifier.height(14.dp))
                             }
 
@@ -613,12 +708,12 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
                                     ) {
-                                        Text(NyawitStrings.ERROR_CATALOG_LOAD, style = NyawitType.Title, color = c.Text)
+                                        Text(stringResource(Res.string.error_catalog_load), style = NyawitType.Title, color = c.Text)
                                         Spacer(Modifier.height(6.dp))
                                         Text(error ?: "", style = NyawitType.Caption, color = c.Muted)
                                         Spacer(Modifier.height(18.dp))
                                         ComicButton(
-                                            text = NyawitStrings.BTN_RETRY,
+                                            text = stringResource(Res.string.btn_retry),
                                             onClick = { error = null; loading = true; reloadKey++ },
                                             variant = ComicButtonVariant.PRIMARY,
                                         )
@@ -737,10 +832,25 @@ fun CatalogScreen(modifier: Modifier, platformContext: Any?) {
             isFavorite = settingsController.isFavorite(app.packageName),
             onToggleFavorite = { settingsController.toggleFavorite(app.packageName) },
             onInstall = { install(app) },
+            onInstallVersion = { option -> installVersion(app, option) },
+            onRemoveCustomApp = app.customAppId?.let { id ->
+                { settingsController.removeCustomApp(id) }
+            },
             onUpdate = { update(app) },
             onOpen = { open(app) },
             onUninstall = { uninstall(app) },
             onDismiss = { detailApp = null },
+        )
+    }
+
+    if (showAddCustomApp) {
+        AddCustomAppDialog(
+            onSave = { custom ->
+                settingsController.addCustomApp(custom)
+                showAddCustomApp = false
+                statusKey++
+            },
+            onDismiss = { showAddCustomApp = false },
         )
     }
 }

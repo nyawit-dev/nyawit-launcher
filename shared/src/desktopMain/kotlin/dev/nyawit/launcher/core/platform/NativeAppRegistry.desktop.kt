@@ -153,8 +153,10 @@ private fun loadAllInstalledWindowsApps(): Map<String, NativeAppInfo> {
     val result = mutableMapOf<String, NativeAppInfo>()
 
     for (block in dump.split("HKEY_")) {
-        fun value(key: String) = Regex("$key\\s+REG_(?:SZ|EXPAND_SZ)\\s+(.+)").find(block)
-            ?.groupValues?.get(1)?.trim()?.removeSurrounding("\"")
+        fun rawValue(key: String) = Regex("(?m)^\\s*$key\\s+REG_(?:SZ|EXPAND_SZ)\\s+(.+)$")
+            .find(block)?.groupValues?.get(1)?.trim()
+
+        fun value(key: String) = rawValue(key)?.removeSurrounding("\"")
 
         val name = value("DisplayName") ?: continue
         if (name.length < 3) continue
@@ -162,8 +164,8 @@ private fun loadAllInstalledWindowsApps(): Map<String, NativeAppInfo> {
         val version = value("DisplayVersion")
         val icon = value("DisplayIcon")
         val location = value("InstallLocation")
-        val uninstall = value("UninstallString")
-        val quietUninstall = value("QuietUninstallString")
+        val uninstall = rawValue("UninstallString")
+        val quietUninstall = rawValue("QuietUninstallString")
 
         val executable = executableFromIcon(icon)
             ?: location?.let { executableFromLocation(it, name) }

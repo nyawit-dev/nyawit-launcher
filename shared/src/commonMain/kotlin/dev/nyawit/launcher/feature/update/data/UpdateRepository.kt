@@ -49,70 +49,69 @@ class UpdateRepository(
      * Memperhitungkan format installer utama (.msi > .exe) dan arsitektur CPU (x64 vs ARM64)
      * agar tidak keliru mengunduh biner stub launcher mentah (.exe 400KB) dibanding paket installer (.msi).
      */
-    fun pickAsset(release: ReleaseInfo): ReleaseAsset? {
-        val key = platformKey()
-        val arch = platformArch()
-        val candidates = release.assets.filter {
-            val n = it.name.lowercase()
-            when (key) {
-                "windows" -> n.endsWith(".msi") || n.endsWith(".exe")
-                "mac" -> n.endsWith(".dmg") || n.endsWith(".pkg")
-                "linux" -> n.endsWith(".deb") || n.endsWith(".rpm")
-                else -> n.endsWith(".apk")
-            }
-        }
-        if (candidates.isEmpty()) return null
+    fun pickAsset(release: ReleaseInfo): ReleaseAsset? = pickBestAsset(release.assets)
 
-        val filteredByArch = candidates.filter { asset ->
-            val n = asset.name.lowercase()
-            when (arch) {
-                "x64" -> !n.contains("arm64") && !n.contains("aarch64") && !n.contains("arm") && !n.contains("x86.") && !n.contains("i386")
-                "arm64" -> !n.contains("x86_64") && !n.contains("amd64") && !n.contains("win64") && !n.contains("x64")
-                else -> true
+    companion object {
+        fun pickBestAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
+            val key = platformKey()
+            val arch = platformArch()
+            val candidates = assets.filter {
+                val n = it.name.lowercase()
+                when (key) {
+                    "windows" -> n.endsWith(".msi") || n.endsWith(".exe")
+                    "mac" -> n.endsWith(".dmg") || n.endsWith(".pkg")
+                    "linux" -> n.endsWith(".deb") || n.endsWith(".rpm")
+                    else -> n.endsWith(".apk")
+                }
             }
-        }
-        val pool = if (filteredByArch.isNotEmpty()) filteredByArch else candidates
+            if (candidates.isEmpty()) return null
 
-        // Prioritas format installer utama:
-        // Di Windows: .msi adalah paket installer lengkap (berisi runtime + jar).
-        // .exe mentah tanpa 'setup' sering kali hanya stub launcher kecil (~400KB) yang membutuhkan .cfg.
-        // Maka .msi HARUS lebih tinggi prioritasnya dibanding .exe.
-        fun formatScore(name: String): Int {
-            val n = name.lowercase()
-            return when (key) {
-                "windows" -> when {
-                    n.endsWith(".msi") -> 2
-                    n.endsWith(".exe") -> 1
+            val filteredByArch = candidates.filter { asset ->
+                val n = asset.name.lowercase()
+                when (arch) {
+                    "x64" -> !n.contains("arm64") && !n.contains("aarch64") && !n.contains("arm") && !n.contains("x86.") && !n.contains("i386")
+                    "arm64" -> !n.contains("x86_64") && !n.contains("amd64") && !n.contains("win64") && !n.contains("x64")
+                    else -> true
+                }
+            }
+            val pool = if (filteredByArch.isNotEmpty()) filteredByArch else candidates
+
+            fun formatScore(name: String): Int {
+                val n = name.lowercase()
+                return when (key) {
+                    "windows" -> when {
+                        n.endsWith(".msi") -> 2
+                        n.endsWith(".exe") -> 1
+                        else -> 0
+                    }
+                    "mac" -> when {
+                        n.endsWith(".dmg") -> 2
+                        n.endsWith(".pkg") -> 1
+                        else -> 0
+                    }
+                    "linux" -> when {
+                        n.endsWith(".deb") -> 2
+                        n.endsWith(".rpm") -> 1
+                        else -> 0
+                    }
+                    else -> if (n.endsWith(".apk")) 2 else 0
+                }
+            }
+
+            fun archScore(name: String): Int {
+                val n = name.lowercase()
+                return when (arch) {
+                    "x64" -> if (n.contains("x64") || n.contains("x86_64") || n.contains("win64") || n.contains("amd64")) 1 else 0
+                    "arm64" -> if (n.contains("arm64") || n.contains("aarch64")) 1 else 0
                     else -> 0
                 }
-                "mac" -> when {
-                    n.endsWith(".dmg") -> 2
-                    n.endsWith(".pkg") -> 1
-                    else -> 0
-                }
-                "linux" -> when {
-                    n.endsWith(".deb") -> 2
-                    n.endsWith(".rpm") -> 1
-                    else -> 0
-                }
-                else -> if (n.endsWith(".apk")) 2 else 0
             }
-        }
 
-        fun archScore(name: String): Int {
-            val n = name.lowercase()
-            return when (arch) {
-                "x64" -> if (n.contains("x64") || n.contains("x86_64") || n.contains("win64") || n.contains("amd64")) 1 else 0
-                "arm64" -> if (n.contains("arm64") || n.contains("aarch64")) 1 else 0
-                else -> 0
-            }
+            val sorted = pool.sortedWith(
+                compareByDescending<ReleaseAsset> { formatScore(it.name) }
+                    .thenByDescending { archScore(it.name) }
+            )
+            return sorted.firstOrNull()
         }
-
-        // Urutkan berdasarkan format utama terlebih dahulu, lalu arsitektur CPU
-        val sorted = pool.sortedWith(
-            compareByDescending<ReleaseAsset> { formatScore(it.name) }
-                .thenByDescending { archScore(it.name) }
-        )
-        return sorted.firstOrNull()
     }
 }
